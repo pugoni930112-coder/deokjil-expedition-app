@@ -17,6 +17,17 @@ type FanRestaurant = {
   created_at: string
 }
 
+type EvidenceMedia = { url: string; name: string; type: string }
+type RestaurantContribution = {
+  id: string
+  restaurant_id: string
+  author_label: string
+  evidence: string
+  foods: string
+  media: EvidenceMedia[]
+  created_at: string
+}
+
 type RestaurantMapProps = {
   userId?: string
   onRequireSignIn: () => void
@@ -48,6 +59,41 @@ const emptyForm = {
   description: '',
   evidence: '',
   foods: '',
+}
+
+const evidenceBucket = 'fan-restaurant-evidence'
+const maxEvidenceFiles = 4
+const maxEvidenceFileSize = 25 * 1024 * 1024
+
+function normalizePlaceName(value: string) {
+  return value.toLocaleLowerCase('ko-KR').replace(/[^\p{L}\p{N}]/gu, '')
+}
+
+function ContributionHistory({ items, emptyText }: { items: RestaurantContribution[]; emptyText: string }) {
+  if (items.length === 0) return <p className="restaurant-history-empty">{emptyText}</p>
+
+  return (
+    <div className="restaurant-history-list">
+      {items.map((item) => (
+        <article className="restaurant-history-item" key={item.id}>
+          <div className="restaurant-history-meta"><strong>{item.author_label}</strong><time>{new Date(item.created_at).toLocaleDateString('ko-KR')}</time></div>
+          {item.evidence && <p>{item.evidence}</p>}
+          {item.foods && <p><b>경수가 먹은 음식</b> · {item.foods}</p>}
+          {item.media?.length > 0 && (
+            <div className="restaurant-evidence-gallery">
+              {item.media.map((file) => file.type.startsWith('video/') ? (
+                <video controls preload="metadata" key={file.url} src={file.url} aria-label={file.name} />
+              ) : (
+                <a href={file.url} target="_blank" rel="noreferrer" key={file.url}>
+                  <img src={file.url} alt={file.name || '맛집 근거 이미지'} loading="lazy" />
+                </a>
+              ))}
+            </div>
+          )}
+        </article>
+      ))}
+    </div>
+  )
 }
 
 function waitForVworldApi(): Promise<void> {
@@ -145,7 +191,9 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
   const searchVectorSourceRef = useRef<any>(null)
   const isPickingRef = useRef(false)
   const [restaurants, setRestaurants] = useState<FanRestaurant[]>([])
+  const [contributions, setContributions] = useState<RestaurantContribution[]>([])
   const [selectedRestaurant, setSelectedRestaurant] = useState<FanRestaurant | null>(null)
+  const [existingRestaurant, setExistingRestaurant] = useState<FanRestaurant | null>(null)
   const [pickedLocation, setPickedLocation] = useState<PickedLocation | null>(null)
   const [isPickingLocation, setIsPickingLocation] = useState(false)
   const [isFormOpen, setIsFormOpen] = useState(false)
@@ -161,6 +209,8 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
   const [isSearchingPlaces, setIsSearchingPlaces] = useState(false)
   const [placeSearchError, setPlaceSearchError] = useState('')
   const [form, setForm] = useState(emptyForm)
+  const [evidenceFiles, setEvidenceFiles] = useState<File[]>([])
+  const [allowNewPlace, setAllowNewPlace] = useState(false)
 
   const loadRestaurants = useCallback(async () => {
     if (!isSupabaseConfigured()) {
@@ -187,6 +237,24 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
   useEffect(() => {
     void loadRestaurants()
   }, [loadRestaurants])
+
+  const loadContributions = useCallback(async () => {
+    const { data, error: loadError } = await getSupabaseClient()
+      .from('fan_restaurant_contributions')
+      .select('id, restaurant_id, author_label, evidence, foods, media, created_at')
+      .order('created_at', { ascending: false })
+
+    if (loadError) {
+      setError(`맛집 추가 정보를 불러오지 못했어요: ${loadError.message}`)
+      setContributions([])
+      return
+    }
+    setContributions((data || []) as RestaurantContribution[])
+  }, [])
+
+  useEffect(() => {
+    if (isSupabaseConfigured()) void loadContributions()
+  }, [loadContributions])
 
   useEffect(() => {
     isPickingRef.current = isPickingLocation
@@ -400,6 +468,9 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
     setSelectedRestaurant(null)
     setPickedLocation(null)
     setForm(emptyForm)
+    setEvidenceFiles([])
+    setExistingRestaurant(null)
+    setAllowNewPlace(false)
     setIsPickingLocation(false)
     setIsFormOpen(true)
     setError('')
@@ -435,7 +506,38 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
     setIsFormOpen(false)
     setPickedLocation(null)
     setForm(emptyForm)
+    setEvidenceFiles([])
+    setExistingRestaurant(null)
+    setAllowNewPlace(false)
   }
+
+  const handleEvidenceFiles = (files: FileList | null) => {
+    if (!files) return
+    const additions = Array.from(files)
+    const nextFiles = [...evidenceFiles]
+    let validationMessage = ''
+    for (const file of additions) {
+      if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
+        validationMessage = `${file.name}: 이미지나 동영상 파일만 첨부할 수 있어요.`
+        continue
+      }
+      if (file.size > maxEvidenceFileSize) {
+        validationMessage = `${file.name}: 파일 하나당 25MB까지 첨부할 수 있어요.`
+        continue
+      }
+      if (nextFiles.length >= maxEvidenceFiles) {
+        validationMessage = `첨부 파일은 최대 ${maxEvidenceFiles}개까지 올릴 수 있어요.`
+        break
+      }
+      nextFiles.push(file)
+    }
+    setEvidenceFiles(nextFiles)
+    setError(validationMessage)
+  }
+
+  const duplicateMatches = !existingRestaurant && !allowNewPlace && form.name.trim().length >= 2
+    ? restaurants.filter((restaurant) => normalizePlaceName(restaurant.name) === normalizePlaceName(form.name))
+    : []
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -443,35 +545,78 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
       onRequireSignIn()
       return
     }
-    if (!pickedLocation) {
+    if (!existingRestaurant && !pickedLocation) {
       setError('먼저 지도에서 맛집 위치를 선택해 주세요.')
+      return
+    }
+    if (!form.evidence.trim() && evidenceFiles.length === 0) {
+      setError('맛집 근거를 글로 적거나 사진·동영상을 첨부해 주세요.')
       return
     }
 
     setIsSaving(true)
     setError('')
-    const { error: saveError } = await getSupabaseClient()
-      .from('fan_restaurants')
-      .insert({
+    const client = getSupabaseClient()
+    let restaurantId = existingRestaurant?.id
+    let createdRestaurant = false
+    const uploadedPaths: string[] = []
+
+    try {
+      if (!restaurantId) {
+        const { data: newRestaurant, error: restaurantError } = await client
+          .from('fan_restaurants')
+          .insert({
+            user_id: userId,
+            name: form.name.trim(),
+            address: form.address.trim(),
+            category: form.category,
+            description: '',
+            latitude: pickedLocation!.latitude,
+            longitude: pickedLocation!.longitude,
+          })
+          .select('id')
+          .single()
+        if (restaurantError) throw restaurantError
+        restaurantId = newRestaurant.id as string
+        createdRestaurant = true
+      }
+
+      const media: EvidenceMedia[] = []
+      for (const file of evidenceFiles) {
+        const safeName = file.name.replace(/[^\p{L}\p{N}._-]/gu, '_')
+        const path = `${userId}/${restaurantId}/${crypto.randomUUID()}-${safeName}`
+        const { error: uploadError } = await client.storage.from(evidenceBucket).upload(path, file, {
+          cacheControl: '3600',
+          contentType: file.type,
+          upsert: false,
+        })
+        if (uploadError) throw uploadError
+        uploadedPaths.push(path)
+        media.push({
+          url: client.storage.from(evidenceBucket).getPublicUrl(path).data.publicUrl,
+          name: file.name,
+          type: file.type,
+        })
+      }
+
+      const { error: contributionError } = await client.from('fan_restaurant_contributions').insert({
+        restaurant_id: restaurantId,
         user_id: userId,
-        name: form.name.trim(),
-        address: form.address.trim(),
-        category: form.category,
-        description: form.description.trim(),
         evidence: form.evidence.trim(),
         foods: form.foods.trim(),
-        latitude: pickedLocation.latitude,
-        longitude: pickedLocation.longitude,
+        media,
       })
+      if (contributionError) throw contributionError
 
-    setIsSaving(false)
-    if (saveError) {
-      setError(`맛집을 등록하지 못했어요: ${saveError.message}`)
-      return
+      setIsSaving(false)
+      cancelAddingRestaurant()
+      await Promise.all([loadRestaurants(), loadContributions()])
+    } catch (saveError) {
+      if (uploadedPaths.length > 0) await client.storage.from(evidenceBucket).remove(uploadedPaths)
+      if (createdRestaurant && restaurantId) await client.from('fan_restaurants').delete().eq('id', restaurantId)
+      setIsSaving(false)
+      setError(`맛집 정보를 저장하지 못했어요: ${saveError instanceof Error ? saveError.message : '다시 시도해 주세요.'}`)
     }
-
-    cancelAddingRestaurant()
-    await loadRestaurants()
   }
 
   const filteredRestaurants = restaurants.filter((restaurant) => {
@@ -563,24 +708,71 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
                 </div>
                 <button type="button" onClick={cancelAddingRestaurant} aria-label="등록 취소">×</button>
               </div>
-              <div className="restaurant-location-picker">
-                {pickedLocation ? (
-                  <p className="restaurant-picked-coordinates">위치 선택 완료 · {pickedLocation.latitude.toFixed(5)}, {pickedLocation.longitude.toFixed(5)}</p>
-                ) : (
-                  <p className="restaurant-picked-coordinates">지도 검색 결과를 사용하거나 지도에서 위치를 선택해 주세요.</p>
-                )}
-                <div>
-                  {selectedSearchPlace && <button type="button" onClick={useSearchResultLocation}>검색한 위치 사용</button>}
-                  <button type="button" onClick={beginPickingLocation}>{pickedLocation ? '지도에서 위치 다시 선택' : '지도에서 위치 선택'}</button>
+              {existingRestaurant ? (
+                <div className="restaurant-selected-duplicate">
+                  <strong>기존 맛집에 추가 정보를 등록합니다</strong>
+                  <span>{existingRestaurant.name}{existingRestaurant.address ? ` · ${existingRestaurant.address}` : ''}</span>
+                  <button type="button" onClick={() => { setExistingRestaurant(null); setForm(emptyForm); setAllowNewPlace(false) }}>다른 장소로 등록</button>
                 </div>
-              </div>
-              <label>맛집명<input required maxLength={100} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="예: 경수가 방문한 식당" /></label>
-              <label>주소 (선택)<input maxLength={250} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} placeholder="동네나 도로명 주소" /></label>
-              <label>맛집 근거 (싸인, 언급한 내용 등)<textarea required rows={3} maxLength={1200} value={form.evidence} onChange={(event) => setForm({ ...form, evidence: event.target.value })} placeholder="예: 가게에서 싸인을 발견했어요 / 방송에서 언급했어요." /></label>
-              <label>경수가 먹은 음식<textarea required rows={2} maxLength={500} value={form.foods} onChange={(event) => setForm({ ...form, foods: event.target.value })} placeholder="예: 김치찌개, 돈가스" /></label>
+              ) : (
+                <div className="restaurant-location-picker">
+                  {pickedLocation ? (
+                    <p className="restaurant-picked-coordinates">위치 선택 완료 · {pickedLocation.latitude.toFixed(5)}, {pickedLocation.longitude.toFixed(5)}</p>
+                  ) : (
+                    <p className="restaurant-picked-coordinates">지도 검색 결과를 사용하거나 지도에서 위치를 선택해 주세요.</p>
+                  )}
+                  <div>
+                    {selectedSearchPlace && <button type="button" onClick={useSearchResultLocation}>검색한 위치 사용</button>}
+                    <button type="button" onClick={beginPickingLocation}>{pickedLocation ? '지도에서 위치 다시 선택' : '지도에서 위치 선택'}</button>
+                  </div>
+                </div>
+              )}
+              <label>맛집명<input required maxLength={100} value={form.name} onChange={(event) => { setForm({ ...form, name: event.target.value }); setExistingRestaurant(null); setAllowNewPlace(false) }} placeholder="예: 경수가 방문한 식당" /></label>
+              {!existingRestaurant && duplicateMatches.length > 0 && (
+                <div className="restaurant-duplicate-matches">
+                  <strong>같은 이름의 장소가 이미 등록되어 있어요</strong>
+                  <p>주소를 확인해 같은 가게라면 기존 등록에 추가 정보를 남겨 주세요.</p>
+                  {duplicateMatches.map((place) => (
+                    <button type="button" key={place.id} onClick={() => {
+                      setExistingRestaurant(place)
+                      setSelectedRestaurant(place)
+                      setPickedLocation(null)
+                      setForm({ ...emptyForm, name: place.name, address: place.address })
+                    }}>
+                      <b>{place.name}</b><span>{place.address || '주소 정보 없음'}</span>
+                      <small>기여 {contributions.filter((item) => item.restaurant_id === place.id).length}건 · 이 장소에 추가</small>
+                    </button>
+                  ))}
+                  <button className="restaurant-duplicate-new" type="button" onClick={() => setAllowNewPlace(true)}>다른 지점이에요 · 새 장소 등록</button>
+                </div>
+              )}
+              {!existingRestaurant && <label>주소 (선택)<input maxLength={250} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} placeholder="동네나 도로명 주소" /></label>}
+              {existingRestaurant && (
+                <section className="restaurant-duplicate-history">
+                  <h3>이 가게에 등록된 팬들의 정보</h3>
+                  <ContributionHistory
+                    items={contributions.filter((item) => item.restaurant_id === existingRestaurant.id)}
+                    emptyText="아직 등록된 추가 정보가 없어요. 첫 정보를 남겨 주세요."
+                  />
+                </section>
+              )}
+              <label>맛집 근거 (싸인, 언급한 내용 등)<textarea rows={3} maxLength={1200} value={form.evidence} onChange={(event) => setForm({ ...form, evidence: event.target.value })} placeholder="예: 가게에서 싸인을 발견했어요 / 방송에서 언급했어요." /></label>
+              <label className="restaurant-file-label">근거 사진·동영상 (선택)<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime" multiple onChange={(event) => { handleEvidenceFiles(event.currentTarget.files); event.currentTarget.value = '' }} /></label>
+              <p className="restaurant-file-help">최대 {maxEvidenceFiles}개, 파일 하나당 25MB까지 첨부할 수 있어요.</p>
+              {evidenceFiles.length > 0 && (
+                <ul className="restaurant-selected-files">
+                  {evidenceFiles.map((file, index) => (
+                    <li key={`${file.name}-${file.lastModified}-${index}`}>
+                      <span>{file.type.startsWith('video/') ? '동영상' : '사진'} · {file.name} ({(file.size / 1024 / 1024).toFixed(1)}MB)</span>
+                      <button type="button" onClick={() => setEvidenceFiles(evidenceFiles.filter((_, fileIndex) => fileIndex !== index))} aria-label={`${file.name} 첨부 취소`}>삭제</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <label>경수가 먹은 음식 (선택)<textarea rows={2} maxLength={500} value={form.foods} onChange={(event) => setForm({ ...form, foods: event.target.value })} placeholder="알고 있다면 적어 주세요." /></label>
               <p className="restaurant-form-safety">개인 연락처 등 민감한 정보는 입력하지 말아 주세요.</p>
               {error && <p className="restaurant-form-error" role="alert">{error}</p>}
-              <button className="restaurant-form-submit" type="submit" disabled={isSaving || !pickedLocation}>{isSaving ? '등록 중…' : '맛집 등록하기'}</button>
+              <button className="restaurant-form-submit" type="submit" disabled={isSaving || (!existingRestaurant && !pickedLocation)}>{isSaving ? '저장 중…' : existingRestaurant ? '추가 정보 등록하기' : '맛집 등록하기'}</button>
             </form>
             </div>
           )}
@@ -608,6 +800,15 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
                 </button>
               ))}
             </div>
+          )}
+          {selectedRestaurant && (
+            <section className="restaurant-sidebar-history">
+              <h3>{selectedRestaurant.name} 등록 기록</h3>
+              <ContributionHistory
+                items={contributions.filter((item) => item.restaurant_id === selectedRestaurant.id)}
+                emptyText="아직 등록된 추가 정보가 없어요."
+              />
+            </section>
           )}
         </aside>
       </div>
