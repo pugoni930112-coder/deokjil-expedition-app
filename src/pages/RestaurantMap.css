@@ -141,6 +141,23 @@
   font-size: 11px;
 }
 
+.restaurant-contribution-add {
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #d3d8dc;
+  border-radius: 4px;
+  background: linear-gradient(120deg, #f4f5f6, #b7bec6);
+  color: #111315;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.restaurant-contribution-add:hover {
+  filter: brightness(1.08);
+}
+
 .restaurant-map-canvas.is-picking {
   cursor: crosshair;
 }

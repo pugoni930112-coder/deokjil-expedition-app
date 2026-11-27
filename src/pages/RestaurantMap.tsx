@@ -497,6 +497,22 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
     setError('')
   }
 
+  const beginAddingContribution = (restaurant: FanRestaurant) => {
+    if (!userId) {
+      onRequireSignIn()
+      return
+    }
+    setSelectedRestaurant(restaurant)
+    setExistingRestaurant(restaurant)
+    setPickedLocation(null)
+    setForm({ ...emptyForm, name: restaurant.name, address: restaurant.address })
+    setEvidenceFiles([])
+    setAllowNewPlace(false)
+    setIsPickingLocation(false)
+    setIsFormOpen(true)
+    setError('')
+  }
+
   const beginPickingLocation = () => {
     setIsFormOpen(false)
     setIsPickingLocation(true)
@@ -730,6 +746,9 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
                   items={contributions.filter((item) => item.restaurant_id === selectedRestaurant.id)}
                   emptyText="아직 이 가게에 등록된 추가 정보가 없어요."
                 />
+                <button className="restaurant-contribution-add" type="button" onClick={() => beginAddingContribution(selectedRestaurant)}>
+                  + 이 가게 정보 추가
+                </button>
               </section>
             )}
           </div>
@@ -844,6 +863,9 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
                 items={contributions.filter((item) => item.restaurant_id === selectedRestaurant.id)}
                 emptyText="아직 등록된 추가 정보가 없어요."
               />
+              <button className="restaurant-contribution-add" type="button" onClick={() => beginAddingContribution(selectedRestaurant)}>
+                + 이 가게 정보 추가
+              </button>
             </section>
           )}
         </aside>
