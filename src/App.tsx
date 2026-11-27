@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { Component, useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import Home from './pages/Home'
@@ -11,6 +11,31 @@ import PasswordReset from './pages/PasswordReset'
 import AuthModal from './components/AuthModal'
 import { getSupabaseClient, isSupabaseConfigured } from './lib/supabase'
 import './App.css'
+
+class RestaurantMapErrorBoundary extends Component<{ children: ReactNode }, { error: string }> {
+  state = { error: '' }
+
+  static getDerivedStateFromError(error: Error) {
+    return { error: error.message || '알 수 없는 화면 오류' }
+  }
+
+  componentDidCatch(error: Error) {
+    console.error('Restaurant map screen failed:', error)
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <section style={{ minHeight: '70vh', padding: '80px 8%', background: '#090909', color: '#fff' }} role="alert">
+          <h1>맛집 지도를 표시하지 못했어요</h1>
+          <p style={{ color: '#b8bec5' }}>오류 내용: {this.state.error}</p>
+          <button type="button" onClick={() => window.location.reload()}>페이지 다시 불러오기</button>
+        </section>
+      )
+    }
+    return this.props.children
+  }
+}
 
 function SubPage({
   title,
@@ -136,10 +161,12 @@ function App() {
             <Route
               path="/map"
               element={
-                <RestaurantMap
-                  userId={session?.user.id}
-                  onRequireSignIn={() => setIsAuthModalOpen(true)}
-                />
+                <RestaurantMapErrorBoundary>
+                  <RestaurantMap
+                    userId={session?.user.id}
+                    onRequireSignIn={() => setIsAuthModalOpen(true)}
+                  />
+                </RestaurantMapErrorBoundary>
               }
             />
 

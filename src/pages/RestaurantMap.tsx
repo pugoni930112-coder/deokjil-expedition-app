@@ -363,40 +363,26 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
     const ol = window.ol
     const source = vectorSourceRef.current
     source.clear()
-    const features = restaurants.map((restaurant) => {
+        const features = restaurants.map((restaurant) => {
       const feature = new ol.Feature({
         geometry: new ol.geom.Point(
           ol.proj.transform([restaurant.longitude, restaurant.latitude], 'EPSG:4326', 'EPSG:3857'),
         ),
       })
       feature.set('restaurantId', restaurant.id)
-      const iconStyle = new ol.style.Style({
+      feature.setStyle(new ol.style.Style({
         image: new ol.style.Icon({
           src: `${import.meta.env.BASE_URL}penguin-logo.png`,
-          scale: selectedRestaurant?.id === restaurant.id ? 0.12 : 0.085,
+          scale: 0.085,
           anchor: [0.5, 1],
           anchorXUnits: 'fraction',
           anchorYUnits: 'fraction',
         }),
-      })
-      if (selectedRestaurant?.id === restaurant.id) {
-        feature.setStyle([
-          new ol.style.Style({
-            image: new ol.style.Circle({
-              radius: 18,
-              fill: new ol.style.Fill({ color: 'rgba(237, 200, 109, 0.28)' }),
-              stroke: new ol.style.Stroke({ color: '#edc86d', width: 3 }),
-            }),
-          }),
-          iconStyle,
-        ])
-      } else {
-        feature.setStyle(iconStyle)
-      }
+      }))
       return feature
     })
     source.addFeatures(features)
-  }, [restaurants, selectedRestaurant, isMapReady])
+  }, [restaurants, isMapReady])
 
   useEffect(() => {
     if (!selectedRestaurant || !mapRef.current || !window.ol) return
@@ -407,9 +393,9 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
         'EPSG:3857',
       )
       const map = mapRef.current
-      map.updateSize?.()
+      if (typeof map.updateSize === 'function') map.updateSize()
       const view = map.getView()
-      if (typeof view.animate === 'function') view.animate({ center, zoom: 16, duration: 850 })
+      if (typeof view.animate === 'function') view.animate({ center, zoom: 15, duration: 650 })
       else {
         view.setCenter(center)
         view.setZoom(16)
