@@ -311,23 +311,27 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
         searchVectorSourceRef.current = searchSource
 
         map.on('click', (event: any) => {
-          let hit = false
-          map.forEachFeatureAtPixel(event.pixel, (feature: any) => {
-            const restaurantId = feature.get('restaurantId') as string | undefined
-            if (restaurantId) {
-              const restaurant = restaurantsRef.current.find((item) => item.id === restaurantId)
-              if (restaurant) setSelectedRestaurant(restaurant)
-              hit = true
-            }
-            return true
-          })
+          try {
+            let hit = false
+            map.forEachFeatureAtPixel(event.pixel, (feature: any) => {
+              const restaurantId = feature.get('restaurantId') as string | undefined
+              if (restaurantId) {
+                const restaurant = restaurantsRef.current.find((item) => item.id === restaurantId)
+                if (restaurant) setSelectedRestaurant(restaurant)
+                hit = true
+              }
+              return true
+            })
 
-          if (!hit && isPickingRef.current) {
-            const coordinates = ol.proj.transform(event.coordinate, 'EPSG:3857', 'EPSG:4326')
-            setPickedLocation({ latitude: coordinates[1], longitude: coordinates[0] })
-            setIsPickingLocation(false)
-            setIsFormOpen(true)
-            setError('')
+            if (!hit && isPickingRef.current) {
+              const coordinates = ol.proj.transform(event.coordinate, 'EPSG:3857', 'EPSG:4326')
+              setPickedLocation({ latitude: coordinates[1], longitude: coordinates[0] })
+              setIsPickingLocation(false)
+              setIsFormOpen(true)
+              setError('')
+            }
+          } catch (mapClickError) {
+            setMapError(mapClickError instanceof Error ? mapClickError.message : '지도 클릭을 처리하지 못했어요.')
           }
         })
 

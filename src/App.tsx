@@ -74,6 +74,23 @@ function SubPage({
 function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false)
+  const [runtimeError, setRuntimeError] = useState('')
+
+  useEffect(() => {
+    const handleWindowError = (event: ErrorEvent) => {
+      setRuntimeError(event.message || '브라우저에서 화면 오류가 발생했어요.')
+    }
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason
+      setRuntimeError(reason instanceof Error ? reason.message : String(reason || '비동기 화면 오류가 발생했어요.'))
+    }
+    window.addEventListener('error', handleWindowError)
+    window.addEventListener('unhandledrejection', handleUnhandledRejection)
+    return () => {
+      window.removeEventListener('error', handleWindowError)
+      window.removeEventListener('unhandledrejection', handleUnhandledRejection)
+    }
+  }, [])
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return
@@ -138,6 +155,11 @@ function App() {
 
         {/* APP SCREENS */}
         <main>
+          {runtimeError && (
+            <div role="alert" style={{ position: 'fixed', zIndex: 3000, top: 12, left: '50%', transform: 'translateX(-50%)', width: 'min(92vw, 720px)', padding: '12px 16px', border: '1px solid #a74f4f', borderRadius: 6, background: '#251516', color: '#ffd8d8', fontSize: 13 }}>
+              화면 오류: {runtimeError}
+            </div>
+          )}
           <Routes>
             <Route path="/" element={<Home />} />
             <Route
