@@ -367,16 +367,25 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
       feature.setStyle(new ol.style.Style({
         image: new ol.style.Icon({
           src: `${import.meta.env.BASE_URL}penguin-logo.png`,
-          scale: 0.085,
+          scale: selectedRestaurant?.id === restaurant.id ? 0.12 : 0.085,
           anchor: [0.5, 1],
           anchorXUnits: 'fraction',
           anchorYUnits: 'fraction',
         }),
+        ...(selectedRestaurant?.id === restaurant.id ? {
+          text: new ol.style.Text({
+            text: restaurant.name,
+            font: 'bold 13px sans-serif',
+            offsetY: -44,
+            fill: new ol.style.Fill({ color: '#ffffff' }),
+            stroke: new ol.style.Stroke({ color: '#111315', width: 4 }),
+          }),
+        } : {}),
       }))
       return feature
     })
     source.addFeatures(features)
-  }, [restaurants, isMapReady])
+  }, [restaurants, selectedRestaurant, isMapReady])
 
   useEffect(() => {
     if (!selectedRestaurant || !mapRef.current || !window.ol) return
@@ -385,7 +394,8 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
       'EPSG:4326',
       'EPSG:3857',
     )
-    mapRef.current.getView().animate({ center, zoom: 15, duration: 350 })
+    mapRef.current.updateSize()
+    mapRef.current.getView().animate({ center, zoom: 16, duration: 850 })
   }, [selectedRestaurant, isMapReady])
 
   useEffect(() => {
@@ -687,14 +697,29 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
               </div>
             )}
           </div>
-          <div className={`restaurant-map-canvas${isPickingLocation ? ' is-picking' : ''}`} ref={mapElement} aria-label="브이월드 맛집 지도">
-            {mapError && (
-              <div className="restaurant-map-key-notice">
-                <span aria-hidden="true">⌖</span>
-                <h2>브이월드 지도를 연결해 주세요</h2>
-                <p>{mapError}</p>
-                <a href="https://www.vworld.kr/dev/v4dv_opn2dmap2guide_s001.do" target="_blank" rel="noreferrer">브이월드 API 안내 ↗</a>
-              </div>
+          <div className="restaurant-map-stage">
+            <div className={`restaurant-map-canvas${isPickingLocation ? ' is-picking' : ''}`} ref={mapElement} aria-label="브이월드 맛집 지도">
+              {mapError && (
+                <div className="restaurant-map-key-notice">
+                  <span aria-hidden="true">⌖</span>
+                  <h2>브이월드 지도를 연결해 주세요</h2>
+                  <p>{mapError}</p>
+                  <a href="https://www.vworld.kr/dev/v4dv_opn2dmap2guide_s001.do" target="_blank" rel="noreferrer">브이월드 API 안내 ↗</a>
+                </div>
+              )}
+            </div>
+            {selectedRestaurant && !isFormOpen && !isPickingLocation && (
+              <section className="restaurant-map-detail-popup" aria-label={`${selectedRestaurant.name} 맛집 정보`} onMouseDown={(event) => event.stopPropagation()}>
+                <div className="restaurant-map-detail-heading">
+                  <div><span className="section-label">FAN SPOT</span><h2>{selectedRestaurant.name}</h2></div>
+                  <button type="button" onClick={() => setSelectedRestaurant(null)} aria-label="맛집 정보 닫기">×</button>
+                </div>
+                {selectedRestaurant.address && <p className="restaurant-map-detail-address">{selectedRestaurant.address}</p>}
+                <ContributionHistory
+                  items={contributions.filter((item) => item.restaurant_id === selectedRestaurant.id)}
+                  emptyText="아직 이 가게에 등록된 추가 정보가 없어요."
+                />
+              </section>
             )}
           </div>
 

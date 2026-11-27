@@ -87,12 +87,58 @@
   overflow: hidden;
 }
 
+.restaurant-map-stage {
+  position: relative;
+}
+
 .restaurant-map-canvas {
   width: 100%;
   height: min(65vh, 610px);
   min-height: 430px;
   position: relative;
   background: #1d2023;
+}
+
+.restaurant-map-detail-popup {
+  position: absolute;
+  z-index: 8;
+  top: 14px;
+  left: 14px;
+  width: min(370px, calc(100% - 28px));
+  max-height: min(55vh, 440px);
+  padding: 16px;
+  overflow-y: auto;
+  border: 1px solid #68717a;
+  border-radius: 6px;
+  background: #111416f2;
+  color: #f3f4f5;
+  box-shadow: 0 14px 44px #000b;
+}
+
+.restaurant-map-detail-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.restaurant-map-detail-heading h2 {
+  margin: 5px 0 0;
+  font-size: 19px;
+}
+
+.restaurant-map-detail-heading > button {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  color: #d5dbe0;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.restaurant-map-detail-address {
+  margin: 8px 0 12px;
+  color: #aeb5bd;
+  font-size: 11px;
 }
 
 .restaurant-map-canvas.is-picking {
@@ -609,6 +655,14 @@
   .restaurant-form {
     max-height: 90vh;
     padding: 18px;
+  }
+
+  .restaurant-map-detail-popup {
+    top: 8px;
+    left: 8px;
+    width: min(340px, calc(100% - 16px));
+    max-height: 46vh;
+    padding: 12px;
   }
 }
 
