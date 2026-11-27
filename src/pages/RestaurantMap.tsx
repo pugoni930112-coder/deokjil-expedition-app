@@ -10,6 +10,8 @@ type FanRestaurant = {
   address: string
   category: RestaurantCategory
   description: string
+  evidence: string
+  foods: string
   latitude: number
   longitude: number
   created_at: string
@@ -44,6 +46,8 @@ const emptyForm = {
   address: '',
   category: '맛집' as RestaurantCategory,
   description: '',
+  evidence: '',
+  foods: '',
 }
 
 function waitForVworldApi(): Promise<void> {
@@ -167,7 +171,7 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
 
     const { data, error: loadError } = await getSupabaseClient()
       .from('fan_restaurants')
-      .select('id, name, address, category, description, latitude, longitude, created_at')
+      .select('id, name, address, category, description, evidence, foods, latitude, longitude, created_at')
       .order('created_at', { ascending: false })
 
     if (loadError) {
@@ -293,10 +297,12 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
       })
       feature.set('restaurantId', restaurant.id)
       feature.setStyle(new ol.style.Style({
-        image: new ol.style.Circle({
-          radius: 9,
-          fill: new ol.style.Fill({ color: '#c9d0d8' }),
-          stroke: new ol.style.Stroke({ color: '#17191c', width: 3 }),
+        image: new ol.style.Icon({
+          src: `${import.meta.env.BASE_URL}penguin-logo.png`,
+          scale: 0.085,
+          anchor: [0.5, 1],
+          anchorXUnits: 'fraction',
+          anchorYUnits: 'fraction',
         }),
       }))
       return feature
@@ -394,9 +400,34 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
     setSelectedRestaurant(null)
     setPickedLocation(null)
     setForm(emptyForm)
+    setIsPickingLocation(false)
+    setIsFormOpen(true)
+    setError('')
+  }
+
+  const beginPickingLocation = () => {
     setIsFormOpen(false)
     setIsPickingLocation(true)
-    setError('지도에서 맛집 위치를 눌러 주세요.')
+    setError('')
+  }
+
+  const useSearchResultLocation = () => {
+    if (!selectedSearchPlace) return
+    setPickedLocation({ latitude: selectedSearchPlace.latitude, longitude: selectedSearchPlace.longitude })
+    setForm((previous) => ({
+      ...previous,
+      name: previous.name || selectedSearchPlace.title,
+      address: previous.address || selectedSearchPlace.address,
+    }))
+    setIsPickingLocation(false)
+    setIsFormOpen(true)
+    setError('')
+  }
+
+  const cancelPickingLocation = () => {
+    setIsPickingLocation(false)
+    setIsFormOpen(true)
+    setError('')
   }
 
   const cancelAddingRestaurant = () => {
@@ -427,6 +458,8 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
         address: form.address.trim(),
         category: form.category,
         description: form.description.trim(),
+        evidence: form.evidence.trim(),
+        foods: form.foods.trim(),
         latitude: pickedLocation.latitude,
         longitude: pickedLocation.longitude,
       })
@@ -463,7 +496,7 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
 
       {error && <p className="restaurant-map-message" role="status">{error}</p>}
       {isPickingLocation && (
-        <p className="restaurant-map-pick-hint">지도에서 장소를 눌러 위치를 지정해 주세요. <button type="button" onClick={cancelAddingRestaurant}>취소</button></p>
+        <p className="restaurant-map-pick-hint">지도에서 장소를 눌러 위치를 지정해 주세요. <button type="button" onClick={cancelPickingLocation}>팝업으로 돌아가기</button></p>
       )}
 
       <div className="restaurant-map-layout">
@@ -488,7 +521,19 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
                     className={selectedSearchPlace?.id === place.id ? 'is-selected' : ''}
                     type="button"
                     key={place.id}
-                    onClick={() => setSelectedSearchPlace(place)}
+                    onClick={() => {
+                      setSelectedSearchPlace(place)
+                      if (isPickingLocation) {
+                        setPickedLocation({ latitude: place.latitude, longitude: place.longitude })
+                        setForm((previous) => ({
+                          ...previous,
+                          name: previous.name || place.title,
+                          address: previous.address || place.address,
+                        }))
+                        setIsPickingLocation(false)
+                        setIsFormOpen(true)
+                      }
+                    }}
                   >
                     <strong>{place.title}</strong>
                     <span>{[place.category, place.address].filter(Boolean).join(' · ')}</span>
@@ -509,24 +554,35 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
           </div>
 
           {isFormOpen && (
-            <form className="restaurant-form" onSubmit={handleSubmit}>
+            <div className="restaurant-form-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) cancelAddingRestaurant() }}>
+            <form className="restaurant-form" role="dialog" aria-modal="true" aria-labelledby="restaurant-form-title" onSubmit={handleSubmit}>
               <div className="restaurant-form-heading">
                 <div>
                   <span className="section-label">ADD A FAN SPOT</span>
-                  <h2>맛집 정보 등록</h2>
+                  <h2 id="restaurant-form-title">맛집 정보 등록</h2>
                 </div>
                 <button type="button" onClick={cancelAddingRestaurant} aria-label="등록 취소">×</button>
               </div>
-              <p className="restaurant-picked-coordinates">
-                선택 위치 · {pickedLocation?.latitude.toFixed(5)}, {pickedLocation?.longitude.toFixed(5)}
-              </p>
-              <label>장소 이름<input required maxLength={100} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="예: 경수 추천 카페" /></label>
+              <div className="restaurant-location-picker">
+                {pickedLocation ? (
+                  <p className="restaurant-picked-coordinates">위치 선택 완료 · {pickedLocation.latitude.toFixed(5)}, {pickedLocation.longitude.toFixed(5)}</p>
+                ) : (
+                  <p className="restaurant-picked-coordinates">지도 검색 결과를 사용하거나 지도에서 위치를 선택해 주세요.</p>
+                )}
+                <div>
+                  {selectedSearchPlace && <button type="button" onClick={useSearchResultLocation}>검색한 위치 사용</button>}
+                  <button type="button" onClick={beginPickingLocation}>{pickedLocation ? '지도에서 위치 다시 선택' : '지도에서 위치 선택'}</button>
+                </div>
+              </div>
+              <label>맛집명<input required maxLength={100} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="예: 경수가 방문한 식당" /></label>
               <label>주소 (선택)<input maxLength={250} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} placeholder="동네나 도로명 주소" /></label>
-              <label>분류<select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value as RestaurantCategory })}><option>맛집</option><option>카페</option><option>팝업스토어</option><option>기타</option></select></label>
-              <label>추천 이유<textarea rows={3} maxLength={1200} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="팬들과 나누고 싶은 정보를 적어 주세요." /></label>
+              <label>맛집 근거 (싸인, 언급한 내용 등)<textarea required rows={3} maxLength={1200} value={form.evidence} onChange={(event) => setForm({ ...form, evidence: event.target.value })} placeholder="예: 가게에서 싸인을 발견했어요 / 방송에서 언급했어요." /></label>
+              <label>경수가 먹은 음식<textarea required rows={2} maxLength={500} value={form.foods} onChange={(event) => setForm({ ...form, foods: event.target.value })} placeholder="예: 김치찌개, 돈가스" /></label>
               <p className="restaurant-form-safety">개인 연락처 등 민감한 정보는 입력하지 말아 주세요.</p>
-              <button className="restaurant-form-submit" type="submit" disabled={isSaving}>{isSaving ? '등록 중…' : '맛집 등록하기'}</button>
+              {error && <p className="restaurant-form-error" role="alert">{error}</p>}
+              <button className="restaurant-form-submit" type="submit" disabled={isSaving || !pickedLocation}>{isSaving ? '등록 중…' : '맛집 등록하기'}</button>
             </form>
+            </div>
           )}
         </div>
 
@@ -547,7 +603,8 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
                   <span className="restaurant-category">{restaurant.category}</span>
                   <strong>{restaurant.name}</strong>
                   {restaurant.address && <span className="restaurant-address">{restaurant.address}</span>}
-                  {restaurant.description && <span className="restaurant-description">{restaurant.description}</span>}
+                  {(restaurant.evidence || restaurant.description) && <span className="restaurant-description">근거 · {restaurant.evidence || restaurant.description}</span>}
+                  {restaurant.foods && <span className="restaurant-description">경수가 먹은 음식 · {restaurant.foods}</span>}
                 </button>
               ))}
             </div>
