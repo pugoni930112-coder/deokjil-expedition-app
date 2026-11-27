@@ -70,18 +70,23 @@ function normalizePlaceName(value: string) {
 }
 
 function ContributionHistory({ items, emptyText }: { items: RestaurantContribution[]; emptyText: string }) {
-  if (items.length === 0) return <p className="restaurant-history-empty">{emptyText}</p>
+  const safeItems = Array.isArray(items) ? items : []
+  if (safeItems.length === 0) return <p className="restaurant-history-empty">{emptyText}</p>
 
   return (
     <div className="restaurant-history-list">
-      {items.map((item) => (
+      {safeItems.map((item) => {
+        const media = Array.isArray(item.media)
+          ? item.media.filter((file) => file && typeof file.url === 'string' && typeof file.type === 'string')
+          : []
+        return (
         <article className="restaurant-history-item" key={item.id}>
-          <div className="restaurant-history-meta"><strong>{item.author_label}</strong><time>{new Date(item.created_at).toLocaleDateString('ko-KR')}</time></div>
+          <div className="restaurant-history-meta"><strong>{item.author_label || '팬'}</strong><time>{new Date(item.created_at).toLocaleDateString('ko-KR')}</time></div>
           {item.evidence && <p>{item.evidence}</p>}
           {item.foods && <p><b>경수가 먹은 음식</b> · {item.foods}</p>}
-          {item.media?.length > 0 && (
+          {media.length > 0 && (
             <div className="restaurant-evidence-gallery">
-              {item.media.map((file) => file.type.startsWith('video/') ? (
+              {media.map((file) => file.type.startsWith('video/') ? (
                 <video controls preload="metadata" key={file.url} src={file.url} aria-label={file.name} />
               ) : (
                 <a href={file.url} target="_blank" rel="noreferrer" key={file.url}>
@@ -91,7 +96,8 @@ function ContributionHistory({ items, emptyText }: { items: RestaurantContributi
             </div>
           )}
         </article>
-      ))}
+        )
+      })}
     </div>
   )
 }
@@ -364,7 +370,7 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
         ),
       })
       feature.set('restaurantId', restaurant.id)
-      feature.setStyle(new ol.style.Style({
+      const iconStyle = new ol.style.Style({
         image: new ol.style.Icon({
           src: `${import.meta.env.BASE_URL}penguin-logo.png`,
           scale: selectedRestaurant?.id === restaurant.id ? 0.12 : 0.085,
@@ -372,16 +378,21 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
           anchorXUnits: 'fraction',
           anchorYUnits: 'fraction',
         }),
-        ...(selectedRestaurant?.id === restaurant.id ? {
-          text: new ol.style.Text({
-            text: restaurant.name,
-            font: 'bold 13px sans-serif',
-            offsetY: -44,
-            fill: new ol.style.Fill({ color: '#ffffff' }),
-            stroke: new ol.style.Stroke({ color: '#111315', width: 4 }),
+      })
+      if (selectedRestaurant?.id === restaurant.id) {
+        feature.setStyle([
+          new ol.style.Style({
+            image: new ol.style.Circle({
+              radius: 18,
+              fill: new ol.style.Fill({ color: 'rgba(237, 200, 109, 0.28)' }),
+              stroke: new ol.style.Stroke({ color: '#edc86d', width: 3 }),
+            }),
           }),
-        } : {}),
-      }))
+          iconStyle,
+        ])
+      } else {
+        feature.setStyle(iconStyle)
+      }
       return feature
     })
     source.addFeatures(features)
@@ -389,13 +400,23 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
 
   useEffect(() => {
     if (!selectedRestaurant || !mapRef.current || !window.ol) return
-    const center = window.ol.proj.transform(
-      [selectedRestaurant.longitude, selectedRestaurant.latitude],
-      'EPSG:4326',
-      'EPSG:3857',
-    )
-    mapRef.current.updateSize()
-    mapRef.current.getView().animate({ center, zoom: 16, duration: 850 })
+    try {
+      const center = window.ol.proj.transform(
+        [selectedRestaurant.longitude, selectedRestaurant.latitude],
+        'EPSG:4326',
+        'EPSG:3857',
+      )
+      const map = mapRef.current
+      map.updateSize?.()
+      const view = map.getView()
+      if (typeof view.animate === 'function') view.animate({ center, zoom: 16, duration: 850 })
+      else {
+        view.setCenter(center)
+        view.setZoom(16)
+      }
+    } catch {
+      setError('장소 정보는 열었지만 지도 이동에 실패했어요. 지도를 새로고침해 주세요.')
+    }
   }, [selectedRestaurant, isMapReady])
 
   useEffect(() => {
