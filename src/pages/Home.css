@@ -492,6 +492,21 @@
 .door-leaf-left span,
 .door-leaf-right span { left: 50%; transform: translateX(-50%); }
 
+.door-lightstick {
+  position: absolute;
+  z-index: 1;
+  bottom: 10%;
+  height: 43%;
+  max-width: 30%;
+  object-fit: contain;
+  opacity: 0.9;
+  filter: drop-shadow(0 0 9px rgba(229, 182, 255, 0.5)) drop-shadow(0 0 20px rgba(112, 224, 255, 0.2));
+  pointer-events: none;
+}
+
+.door-leaf-left .door-lightstick { left: 18%; }
+.door-leaf-right .door-lightstick { right: 18%; }
+
 .door-crest {
   position: absolute;
   z-index: 4;

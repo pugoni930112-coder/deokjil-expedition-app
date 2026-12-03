@@ -82,8 +82,16 @@ function Home() {
             </div>
 
             <div className="door-frame">
-              <div className="door-leaf door-leaf-left"><span>OUR FAN JOURNEY</span><i /></div>
-              <div className="door-leaf door-leaf-right"><span>DOH KYUNGSOO</span><i /></div>
+              <div className="door-leaf door-leaf-left">
+                <span>OUR FAN JOURNEY</span>
+                <img className="door-lightstick" src={`${import.meta.env.BASE_URL}door-doh-kyungsoo-lightstick.png`} alt="" />
+                <i />
+              </div>
+              <div className="door-leaf door-leaf-right">
+                <span>DOH KYUNGSOO</span>
+                <img className="door-lightstick" src={`${import.meta.env.BASE_URL}door-doh-kyungsoo-lightstick.png`} alt="" />
+                <i />
+              </div>
               <div className="door-crest" aria-hidden="true"><span>✦</span></div>
             </div>
 
