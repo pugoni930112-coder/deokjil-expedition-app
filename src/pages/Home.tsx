@@ -18,6 +18,7 @@ function clamp(value: number) {
 function Home() {
   const journeyRef = useRef<HTMLElement>(null)
   const [areBubblesVisible, setAreBubblesVisible] = useState(false)
+  const [isDoorKnocking, setIsDoorKnocking] = useState(false)
 
   useEffect(() => {
     let frame = 0
@@ -32,6 +33,7 @@ function Home() {
         const doorOpen = clamp((progress - 0.06) / 0.34)
         const cameraDive = clamp((progress - 0.27) / 0.5)
         const menuReveal = clamp((progress - 0.61) / 0.24)
+        const doorKnocking = progress > 0.004 && progress < 0.065
 
         journey.style.setProperty('--scroll-progress', progress.toFixed(3))
         journey.style.setProperty('--door-left-angle', `${(-116 * doorOpen).toFixed(2)}deg`)
@@ -45,6 +47,7 @@ function Home() {
         journey.style.setProperty('--menu-progress', menuReveal.toFixed(3))
         journey.style.setProperty('--bubble-offset-y', `${((1 - menuReveal) * 30).toFixed(1)}px`)
         journey.style.setProperty('--bubble-scale', (0.82 + menuReveal * 0.18).toFixed(3))
+        setIsDoorKnocking((knocking) => knocking !== doorKnocking ? doorKnocking : knocking)
         setAreBubblesVisible((visible) => visible !== (menuReveal > 0.04) ? menuReveal > 0.04 : visible)
       })
     }
@@ -76,7 +79,7 @@ function Home() {
               </div>
               <div className="concert-platform" />
               <div className="concert-audience">
-                {Array.from({ length: 34 }, (_, index) => (
+                {Array.from({ length: 18 }, (_, index) => (
                   <img
                     key={index}
                     src={`${import.meta.env.BASE_URL}door-doh-kyungsoo-lightstick.png`}
@@ -88,7 +91,7 @@ function Home() {
               <span className="concert-scene-caption">우리의 마음이 만나는 곳</span>
             </div>
 
-            <div className="door-frame">
+            <div className={`door-frame${isDoorKnocking ? ' is-knocking' : ''}`}>
               <div className="door-leaf door-leaf-left">
                 <span>OUR FAN JOURNEY</span>
                 <i />
