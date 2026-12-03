@@ -61,7 +61,7 @@ function Home() {
 
   return (
     <section className="home-journey" id="home" ref={journeyRef}>
-      <div className="journey-sticky" aria-label="스크롤해서 다이어리 속 콘서트장으로 들어가 보세요">
+      <div className="journey-sticky" aria-label="스크롤해서 콘서트장으로 들어가 보세요">
         <div className="journey-world">
           <div className="journey-scene" aria-hidden="true">
             <div className="concert-background">
@@ -95,7 +95,7 @@ function Home() {
 
           <div className="journey-intro">
             <span className="eyebrow">OUR FAN JOURNEY</span>
-            <h1>다이어리 문을 열고<br /><span>그날의 콘서트 속으로</span></h1>
+            <h1>문을 열고<br /><span>그날의 콘서트 속으로</span></h1>
             <p>스크롤을 내려 우리만의 무대에 들어가 보세요.</p>
             <span className="scroll-cue"><i /> SCROLL TO ENTER</span>
           </div>
