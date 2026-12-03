@@ -115,7 +115,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     const client = getSupabaseClient()
     const response = userId
       ? await client
-          .from('fan_marketplace_posts')
+          .from('fan_marketplace_posts_member_details')
           .select('id, listing_type, artist_name, item_name, desired_item, item_condition, price_krw, shipping_fee_krw, media, description, status, created_at')
           .eq('listing_type', listingType)
           .in('status', ['open', 'reserved'])
@@ -166,7 +166,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     setIsLoadingPostDetails(true)
 
     const { data, error: detailError } = await getSupabaseClient()
-      .from('fan_marketplace_posts')
+      .from('fan_marketplace_posts_member_details')
       .select('id, listing_type, artist_name, item_name, desired_item, item_condition, price_krw, shipping_fee_krw, media, description, status, created_at')
       .eq('id', post.id)
       .single()
