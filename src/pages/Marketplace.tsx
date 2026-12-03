@@ -302,6 +302,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                   })}
                 </div>
               )}
+              <button className="marketplace-details-button" type="button" onClick={() => handleOpenPost(post)}>상품 자세히 보기 <span aria-hidden="true">→</span></button>
               {userId ? (
                 <>
                   <p className="marketplace-condition">상태 · {post.item_condition}</p>
@@ -321,7 +322,6 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                     </>
                   )}
                   {post.description && <p className="marketplace-description">{post.description}</p>}
-                  <button className="marketplace-details-button" type="button" onClick={() => handleOpenPost(post)}>상품 자세히 보기</button>
                   <p className="marketplace-contact-note">
                     {isExchange ? '교환 문의 기능은 준비 중이에요.' : '안전결제 연동 전이라 현재 사이트에서 결제할 수 없어요.'}
                   </p>
