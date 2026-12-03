@@ -112,6 +112,20 @@ button {
   background: #ffffff;
 }
 
+.account-link {
+  padding: 9px 14px;
+  border: 1px solid #666666;
+  border-radius: 30px;
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.account-link:hover {
+  background: #fff;
+  color: #090909;
+}
+
 .header-actions {
   display: flex;
   align-items: center;
@@ -603,6 +617,11 @@ button {
     font-size: 12px;
   }
 
+  .account-link {
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
   /* 메인 히어로 영역 */
   .hero {
     min-height: auto;
@@ -714,7 +733,8 @@ button {
   }
 
   .login-button,
-  .signup-link {
+  .signup-link,
+  .account-link {
     padding: 7px 9px;
     font-size: 11px;
   }

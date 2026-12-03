@@ -157,7 +157,7 @@ function AuthModal({ onClose }: AuthModalProps) {
               navigate('/password-reset')
             }}
           >
-            아이디 / 비밀번호 찾기
+            비밀번호 찾기 · 재설정
           </Link>
           <span>처음 오셨나요?</span>
           <Link

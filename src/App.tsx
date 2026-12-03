@@ -8,6 +8,7 @@ import Marketplace from './pages/Marketplace'
 import RestaurantMap from './pages/RestaurantMap'
 import Signup from './pages/Signup'
 import PasswordReset from './pages/PasswordReset'
+import AccountSettings from './pages/AccountSettings'
 import AuthModal from './components/AuthModal'
 import { getSupabaseClient, isSupabaseConfigured } from './lib/supabase'
 import './App.css'
@@ -73,6 +74,7 @@ function SubPage({
 
 function App() {
   const [session, setSession] = useState<Session | null>(null)
+  const [isSessionLoading, setIsSessionLoading] = useState(true)
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false)
   const [runtimeError, setRuntimeError] = useState('')
 
@@ -93,17 +95,26 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!isSupabaseConfigured()) return
+    if (!isSupabaseConfigured()) {
+      setIsSessionLoading(false)
+      return
+    }
 
     const supabase = getSupabaseClient()
     let isMounted = true
 
     void supabase.auth.getSession().then(({ data }) => {
-      if (isMounted) setSession(data.session)
+      if (isMounted) {
+        setSession(data.session)
+        setIsSessionLoading(false)
+      }
+    }).catch(() => {
+      if (isMounted) setIsSessionLoading(false)
     })
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession)
+      setIsSessionLoading(false)
     })
 
     return () => {
@@ -146,6 +157,7 @@ function App() {
           </nav>
 
           <div className="header-actions">
+            {session && <Link className="account-link" to="/account">내 정보 변경</Link>}
             <button className="login-button" onClick={handleAuthButtonClick}>
               {session ? '로그아웃' : '로그인'}
             </button>
@@ -169,6 +181,14 @@ function App() {
                 : <Signup onRequireSignIn={() => setIsAuthModalOpen(true)} />}
             />
             <Route path="/password-reset" element={<PasswordReset />} />
+            <Route
+              path="/account"
+              element={isSessionLoading
+                ? <section className="account-loading" role="status">로그인 정보를 확인하고 있어요…</section>
+                : session
+                  ? <AccountSettings session={session} />
+                  : <Navigate to="/" replace />}
+            />
 
            <Route
               path="/records"

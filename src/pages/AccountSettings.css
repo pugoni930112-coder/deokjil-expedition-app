@@ -1,0 +1,103 @@
+.account-page {
+  min-height: 70vh;
+  display: flex;
+  justify-content: center;
+  padding: 64px 20px 80px;
+  background: radial-gradient(ellipse at 50% 0%, #222528 0%, #090909 58%);
+}
+
+.account-card {
+  width: min(100%, 560px);
+  height: fit-content;
+  padding: 34px;
+  border: 1px solid #3d4145;
+  border-radius: 10px;
+  background: #141516;
+  box-shadow: 0 22px 70px rgba(0, 0, 0, 0.4);
+}
+
+.account-card h1 {
+  margin: 16px 0 8px;
+  font-size: 32px;
+  letter-spacing: -1px;
+}
+
+.account-description {
+  margin: 0;
+  color: #aaa;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.account-form {
+  margin-top: 28px;
+}
+
+.account-form h2 {
+  margin: 0 0 18px;
+  font-size: 17px;
+}
+
+.account-form .record-modal-label {
+  margin-bottom: 16px;
+}
+
+.account-form input:disabled {
+  color: #888;
+  cursor: not-allowed;
+}
+
+.account-note {
+  margin: -8px 0 16px;
+  color: #888;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.account-password-form {
+  margin-top: 34px;
+  padding-top: 26px;
+  border-top: 1px solid #34383c;
+}
+
+.account-submit {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 5px;
+}
+
+.account-submit:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.account-reset-link {
+  display: block;
+  margin-top: 16px;
+  color: #bfc5ca;
+  font-size: 12px;
+  text-align: center;
+  text-decoration: underline;
+}
+
+.account-loading {
+  min-height: 55vh;
+  display: grid;
+  place-items: center;
+  color: #aaa;
+}
+
+@media (max-width: 550px) {
+  .account-page {
+    min-height: calc(100vh - 130px);
+    padding: 40px 16px 55px;
+  }
+
+  .account-card {
+    padding: 26px 20px;
+  }
+
+  .account-card h1 {
+    font-size: 28px;
+  }
+}
