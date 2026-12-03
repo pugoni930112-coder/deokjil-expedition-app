@@ -84,6 +84,7 @@ function Home() {
             <div className="door-frame">
               <div className="door-leaf door-leaf-left"><span>OUR FAN JOURNEY</span><i /></div>
               <div className="door-leaf door-leaf-right"><span>DOH KYUNGSOO</span><i /></div>
+              <div className="door-crest" aria-hidden="true"><span>✦</span></div>
             </div>
 
             <img
