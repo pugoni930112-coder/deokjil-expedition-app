@@ -153,6 +153,19 @@
   font-size: 20px;
 }
 
+.marketplace-shipping {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0 0;
+  color: #aeb5bd;
+  font-size: 11px;
+}
+
+.marketplace-shipping span {
+  color: #d5bd83;
+}
+
 .marketplace-description {
   margin: 16px 0 0;
   color: #aaa;
@@ -320,6 +333,69 @@
 
 .marketplace-modal .record-modal-label {
   margin-bottom: 14px;
+}
+
+.marketplace-form-section + .marketplace-form-section {
+  margin-top: 23px;
+  padding-top: 20px;
+  border-top: 1px solid #343434;
+}
+
+.marketplace-form-section h3 {
+  margin: 0 0 14px;
+  color: #e2d3a6;
+  font-size: 13px;
+}
+
+.marketplace-shipping-fieldset {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.marketplace-shipping-fieldset legend {
+  margin-bottom: 9px;
+  color: #e4e4e4;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.marketplace-shipping-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.marketplace-shipping-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 43px;
+  padding: 0 12px;
+  border: 1px solid #3a3a3a;
+  border-radius: 5px;
+  background: #171717;
+  color: #aaa;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.marketplace-shipping-options label.is-selected {
+  border-color: #bba875;
+  background: #211f19;
+  color: #f1e6c9;
+}
+
+.marketplace-shipping-options input {
+  accent-color: #d5bd83;
+}
+
+.marketplace-shipping-input {
+  margin-top: 13px;
+}
+
+.marketplace-shipping-fieldset .marketplace-form-hint {
+  margin-top: 8px;
 }
 
 .marketplace-form-hint {

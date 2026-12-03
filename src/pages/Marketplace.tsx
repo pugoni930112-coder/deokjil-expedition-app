@@ -13,6 +13,7 @@ type MarketplacePost = {
   desired_item?: string | null
   item_condition?: ItemCondition
   price_krw?: number | null
+  shipping_fee_krw?: number | null
   description?: string
   status: 'open' | 'reserved' | 'completed'
   created_at: string
@@ -30,6 +31,8 @@ const emptyForm = {
   desiredItem: '',
   condition: '상태 좋음' as ItemCondition,
   price: '',
+  shippingMode: 'free' as 'free' | 'paid',
+  shippingFee: '',
   description: '',
 }
 
@@ -54,7 +57,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     const response = userId
       ? await client
           .from('fan_marketplace_posts')
-          .select('id, listing_type, artist_name, item_name, desired_item, item_condition, price_krw, description, status, created_at')
+          .select('id, listing_type, artist_name, item_name, desired_item, item_condition, price_krw, shipping_fee_krw, description, status, created_at')
           .eq('listing_type', listingType)
           .in('status', ['open', 'reserved'])
           .order('created_at', { ascending: false })
@@ -105,8 +108,13 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     const itemName = form.itemName.trim()
     const desiredItem = form.desiredItem.trim()
     const price = Number(form.price)
+    const shippingFee = form.shippingMode === 'free' ? 0 : Number(form.shippingFee)
     if (!itemName || (isExchange && !desiredItem) || (!isExchange && (!Number.isFinite(price) || price <= 0))) {
       setError(isExchange ? '교환할 포카와 원하는 포카를 입력해 주세요.' : '굿즈 이름과 판매 가격을 입력해 주세요.')
+      return
+    }
+    if (!isExchange && form.shippingMode === 'paid' && (!Number.isInteger(shippingFee) || shippingFee <= 0)) {
+      setError('택배비를 원 단위로 입력해 주세요.')
       return
     }
 
@@ -121,6 +129,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
         desired_item: isExchange ? desiredItem : null,
         item_condition: form.condition,
         price_krw: isExchange ? null : price,
+        shipping_fee_krw: isExchange ? null : shippingFee,
         description: form.description.trim(),
       })
 
@@ -188,7 +197,17 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                   {isExchange ? (
                     <p className="marketplace-desired"><span>찾는 포카</span>{post.desired_item}</p>
                   ) : (
-                    <p className="marketplace-price">{(post.price_krw || 0).toLocaleString('ko-KR')}원</p>
+                    <>
+                      <p className="marketplace-price">{(post.price_krw || 0).toLocaleString('ko-KR')}원</p>
+                      <p className="marketplace-shipping">
+                        <span aria-hidden="true">↗</span>
+                        {post.shipping_fee_krw === 0
+                          ? '무료배송'
+                          : post.shipping_fee_krw != null
+                            ? `택배비 별도 · ${post.shipping_fee_krw.toLocaleString('ko-KR')}원`
+                            : '택배비 정보 없음'}
+                      </p>
+                    </>
                   )}
                   {post.description && <p className="marketplace-description">{post.description}</p>}
                   <p className="marketplace-contact-note">
@@ -245,38 +264,69 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
             </div>
 
             <form onSubmit={handleSubmit}>
-              <label className="record-modal-label">
-                아티스트 / 그룹
-                <input maxLength={60} value={form.artistName} onChange={(event) => setForm({ ...form, artistName: event.target.value })} />
-              </label>
-              <label className="record-modal-label">
-                {isExchange ? '교환할 포카' : '굿즈 이름'}
-                <input required maxLength={100} value={form.itemName} onChange={(event) => setForm({ ...form, itemName: event.target.value })} placeholder={isExchange ? '예: 시즌그리팅 포카' : '예: 공식 응원봉'} />
-              </label>
-              {isExchange ? (
+              <div className="marketplace-form-section">
+                <h3>상품 정보</h3>
                 <label className="record-modal-label">
-                  원하는 포카
-                  <input required maxLength={120} value={form.desiredItem} onChange={(event) => setForm({ ...form, desiredItem: event.target.value })} placeholder="찾고 있는 포카를 적어주세요" />
+                  아티스트 / 그룹
+                  <input maxLength={60} value={form.artistName} onChange={(event) => setForm({ ...form, artistName: event.target.value })} />
                 </label>
-              ) : (
                 <label className="record-modal-label">
-                  판매 가격 (원)
-                  <input required type="number" min="1" step="1" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="예: 30000" />
+                  {isExchange ? '교환할 포카' : '굿즈 이름'}
+                  <input required maxLength={100} value={form.itemName} onChange={(event) => setForm({ ...form, itemName: event.target.value })} placeholder={isExchange ? '예: 시즌그리팅 포카' : '예: 공식 응원봉'} />
                 </label>
-              )}
-              <label className="record-modal-label">
-                상품 상태
-                <select value={form.condition} onChange={(event) => setForm({ ...form, condition: event.target.value as ItemCondition })}>
-                  <option>미개봉</option>
-                  <option>새상품</option>
-                  <option>상태 좋음</option>
-                  <option>사용감 있음</option>
-                </select>
-              </label>
-              <label className="record-modal-label">
-                상세 설명
-                <textarea maxLength={1200} rows={4} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="상품 상태나 교환 조건을 적어주세요." />
-              </label>
+                <label className="record-modal-label">
+                  상품 상태
+                  <select value={form.condition} onChange={(event) => setForm({ ...form, condition: event.target.value as ItemCondition })}>
+                    <option>미개봉</option>
+                    <option>새상품</option>
+                    <option>상태 좋음</option>
+                    <option>사용감 있음</option>
+                  </select>
+                </label>
+              </div>
+              <div className="marketplace-form-section">
+                <h3>{isExchange ? '교환 조건' : '판매 및 배송'}</h3>
+                {isExchange ? (
+                  <label className="record-modal-label">
+                    원하는 포카
+                    <input required maxLength={120} value={form.desiredItem} onChange={(event) => setForm({ ...form, desiredItem: event.target.value })} placeholder="찾고 있는 포카를 적어주세요" />
+                  </label>
+                ) : (
+                  <>
+                    <label className="record-modal-label">
+                      판매 가격 (원)
+                      <input required type="number" min="1" step="1" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="예: 30000" />
+                    </label>
+                    <fieldset className="marketplace-shipping-fieldset">
+                      <legend>택배비 설정</legend>
+                      <div className="marketplace-shipping-options">
+                        <label className={form.shippingMode === 'free' ? 'is-selected' : ''}>
+                          <input type="radio" name="shippingMode" value="free" checked={form.shippingMode === 'free'} onChange={() => setForm({ ...form, shippingMode: 'free' })} />
+                          무료배송
+                        </label>
+                        <label className={form.shippingMode === 'paid' ? 'is-selected' : ''}>
+                          <input type="radio" name="shippingMode" value="paid" checked={form.shippingMode === 'paid'} onChange={() => setForm({ ...form, shippingMode: 'paid' })} />
+                          배송비 별도
+                        </label>
+                      </div>
+                      {form.shippingMode === 'paid' && (
+                        <label className="record-modal-label marketplace-shipping-input">
+                          택배비 (원)
+                          <input required type="number" min="1" step="1" value={form.shippingFee} onChange={(event) => setForm({ ...form, shippingFee: event.target.value })} placeholder="예: 3000" />
+                        </label>
+                      )}
+                      <p className="marketplace-form-hint">택배비는 상품 가격과 별도로 표시됩니다. 결제는 아직 지원하지 않아요.</p>
+                    </fieldset>
+                  </>
+                )}
+              </div>
+              <div className="marketplace-form-section">
+                <h3>상세 설명</h3>
+                <label className="record-modal-label">
+                  상품 설명
+                  <textarea maxLength={1200} rows={4} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="상품 상태, 구성품, 거래 조건 등을 적어주세요." />
+                </label>
+              </div>
               <p className="marketplace-form-hint">전화번호, 주소, 계좌번호 등 개인정보는 적지 마세요.</p>
               {error && <p className="marketplace-error" role="alert">{error}</p>}
               <div className="record-modal-actions">
