@@ -76,7 +76,14 @@ function Home() {
               </div>
               <div className="concert-platform" />
               <div className="concert-audience">
-                {Array.from({ length: 48 }, (_, index) => <i key={index} />)}
+                {Array.from({ length: 34 }, (_, index) => (
+                  <img
+                    key={index}
+                    src={`${import.meta.env.BASE_URL}door-doh-kyungsoo-lightstick.png`}
+                    alt=""
+                    aria-hidden="true"
+                  />
+                ))}
               </div>
               <span className="concert-scene-caption">우리의 마음이 만나는 곳</span>
             </div>
@@ -84,12 +91,10 @@ function Home() {
             <div className="door-frame">
               <div className="door-leaf door-leaf-left">
                 <span>OUR FAN JOURNEY</span>
-                <img className="door-lightstick" src={`${import.meta.env.BASE_URL}door-doh-kyungsoo-lightstick.png`} alt="" />
                 <i />
               </div>
               <div className="door-leaf door-leaf-right">
                 <span>DOH KYUNGSOO</span>
-                <img className="door-lightstick" src={`${import.meta.env.BASE_URL}door-doh-kyungsoo-lightstick.png`} alt="" />
                 <i />
               </div>
               <div className="door-crest" aria-hidden="true"><span>✦</span></div>
