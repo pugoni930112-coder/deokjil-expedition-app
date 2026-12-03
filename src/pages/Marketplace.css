@@ -430,6 +430,55 @@
   white-space: pre-wrap;
 }
 
+.marketplace-purchase-area {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid #343434;
+}
+
+.marketplace-purchase-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 5px;
+  background: #e4d2a6;
+  color: #171512;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.marketplace-purchase-button:not(:disabled):hover {
+  background: #f0e4c8;
+}
+
+.marketplace-purchase-button:disabled {
+  background: #393939;
+  color: #b8b8b8;
+  cursor: not-allowed;
+}
+
+.marketplace-purchase-button span {
+  font-size: 14px;
+}
+
+.marketplace-purchase-notice,
+.marketplace-purchase-caption {
+  margin: 10px 0 0;
+  color: #d5bd83;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.marketplace-purchase-caption {
+  color: #858585;
+  font-size: 11px;
+}
+
 .marketplace-modal form {
   margin-top: 18px;
 }

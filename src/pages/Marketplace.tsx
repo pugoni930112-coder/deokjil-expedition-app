@@ -17,6 +17,7 @@ const ALLOWED_MARKETPLACE_MEDIA_TYPES = new Set([
 
 type MarketplacePost = {
   id: string
+  user_id?: string
   listing_type: ListingType
   artist_name: string
   item_name: string
@@ -59,6 +60,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
   const [selectedPost, setSelectedPost] = useState<MarketplacePost | null>(null)
   const [isLoadingPostDetails, setIsLoadingPostDetails] = useState(false)
   const [postDetailsError, setPostDetailsError] = useState('')
+  const [purchaseNotice, setPurchaseNotice] = useState('')
   const previewUrls = useRef(new Set<string>())
 
   useEffect(() => () => {
@@ -115,7 +117,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     const response = userId
       ? await client
           .from('fan_marketplace_posts')
-          .select('id, listing_type, artist_name, item_name, desired_item, item_condition, price_krw, shipping_fee_krw, media, description, status, created_at')
+          .select('id, user_id, listing_type, artist_name, item_name, desired_item, item_condition, price_krw, shipping_fee_krw, media, description, status, created_at')
           .eq('listing_type', listingType)
           .in('status', ['open', 'reserved'])
           .order('created_at', { ascending: false })
@@ -161,11 +163,12 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     }
     setSelectedPost(post)
     setPostDetailsError('')
+    setPurchaseNotice('')
     setIsLoadingPostDetails(true)
 
     const { data, error: detailError } = await getSupabaseClient()
       .from('fan_marketplace_posts')
-      .select('id, listing_type, artist_name, item_name, desired_item, item_condition, price_krw, shipping_fee_krw, media, description, status, created_at')
+      .select('id, user_id, listing_type, artist_name, item_name, desired_item, item_condition, price_krw, shipping_fee_krw, media, description, status, created_at')
       .eq('id', post.id)
       .single()
 
@@ -412,6 +415,21 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
             {selectedPost.description?.trim()
               ? <p className="marketplace-description marketplace-detail-description">{selectedPost.description}</p>
               : <p className="marketplace-description marketplace-detail-description">등록된 상품 설명이 없어요.</p>}
+            {!isExchange && (
+              <div className="marketplace-purchase-area">
+                <button
+                  className="marketplace-purchase-button"
+                  type="button"
+                  disabled={selectedPost.user_id === userId || selectedPost.status !== 'open'}
+                  onClick={() => setPurchaseNotice('안전결제 준비 중이에요. 결제 연동이 완료되면 이 버튼으로 구매할 수 있어요.')}
+                >
+                  {selectedPost.user_id === userId ? '내가 등록한 상품이에요' : selectedPost.status === 'reserved' ? '예약 중인 상품이에요' : '결제하기'}
+                  {selectedPost.user_id !== userId && selectedPost.status === 'open' && <span>{(selectedPost.price_krw || 0).toLocaleString('ko-KR')}원</span>}
+                </button>
+                {purchaseNotice && <p className="marketplace-purchase-notice" role="status">{purchaseNotice}</p>}
+                <p className="marketplace-purchase-caption">결제대행사 연동 후 안전결제가 가능해요.</p>
+              </div>
+            )}
             <p className="marketplace-contact-note">{isExchange ? '교환 문의 기능은 준비 중이에요.' : '안전결제 연동 전이라 현재 사이트에서 결제할 수 없어요.'}</p>
           </section>
         </div>
