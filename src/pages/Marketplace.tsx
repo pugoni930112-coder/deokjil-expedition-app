@@ -56,6 +56,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
   const [error, setError] = useState('')
   const [form, setForm] = useState(emptyForm)
   const [selectedMedia, setSelectedMedia] = useState<SelectedMarketplaceMedia[]>([])
+  const [selectedPost, setSelectedPost] = useState<MarketplacePost | null>(null)
   const previewUrls = useRef(new Set<string>())
 
   useEffect(() => () => {
@@ -149,6 +150,14 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     }
     setError('')
     setIsFormOpen(true)
+  }
+
+  const handleOpenPost = (post: MarketplacePost) => {
+    if (!userId) {
+      onRequireSignIn()
+      return
+    }
+    setSelectedPost(post)
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -276,15 +285,19 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                 <time dateTime={post.created_at}>{new Date(post.created_at).toLocaleDateString('ko-KR')}</time>
               </div>
               <span className="marketplace-artist">{post.artist_name}</span>
-              <h2>{post.item_name}</h2>
+              <h2><button className="marketplace-title-button" type="button" onClick={() => handleOpenPost(post)}>{post.item_name}</button></h2>
               {!isExchange && post.media && post.media.length > 0 && (
                 <div className="marketplace-card-media" aria-label="상품 사진과 영상">
                   {post.media.map((item, index) => {
                     const { data } = getSupabaseClient().storage.from(MARKETPLACE_MEDIA_BUCKET).getPublicUrl(item.path)
-                    return item.type === 'video' ? (
-                      <video key={item.path} src={data.publicUrl} controls preload="metadata" aria-label={`${post.item_name} 영상 ${index + 1}`} />
-                    ) : (
-                      <img key={item.path} src={data.publicUrl} alt={`${post.item_name} 사진 ${index + 1}`} loading="lazy" />
+                    return (
+                      <button className="marketplace-card-media-item" key={item.path} type="button" onClick={() => handleOpenPost(post)} aria-label={`${post.item_name} 상세 보기`}>
+                        {item.type === 'video' ? (
+                          <video src={data.publicUrl} muted playsInline preload="metadata" aria-label={`${post.item_name} 영상 ${index + 1}`} />
+                        ) : (
+                          <img src={data.publicUrl} alt={`${post.item_name} 사진 ${index + 1}`} loading="lazy" />
+                        )}
+                      </button>
                     )
                   })}
                 </div>
@@ -308,6 +321,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                     </>
                   )}
                   {post.description && <p className="marketplace-description">{post.description}</p>}
+                  <button className="marketplace-details-button" type="button" onClick={() => handleOpenPost(post)}>상품 자세히 보기</button>
                   <p className="marketplace-contact-note">
                     {isExchange ? '교환 문의 기능은 준비 중이에요.' : '안전결제 연동 전이라 현재 사이트에서 결제할 수 없어요.'}
                   </p>
@@ -342,6 +356,44 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
           </div>
           <p className="marketplace-payment-status">현재 안전결제 연동 전이라 사이트에서 결제·대금 예치·지급은 할 수 없습니다. 사이트 밖에서 송금한 거래는 이 결제 절차의 보호를 받지 않습니다.</p>
         </aside>
+      )}
+
+      {selectedPost && (
+        <div className="record-modal-overlay marketplace-detail-overlay" onClick={() => setSelectedPost(null)}>
+          <section className="record-modal marketplace-modal marketplace-detail-modal" role="dialog" aria-modal="true" aria-labelledby="marketplace-detail-title" onClick={(event) => event.stopPropagation()}>
+            <div className="record-modal-header">
+              <div>
+                <span className="section-label">{isExchange ? 'FAN EXCHANGE' : 'FAN MARKET'}</span>
+                <h2 id="marketplace-detail-title">{selectedPost.item_name}</h2>
+              </div>
+              <button className="record-modal-close" type="button" onClick={() => setSelectedPost(null)} aria-label="상세 창 닫기">×</button>
+            </div>
+            <span className="marketplace-artist">{selectedPost.artist_name}</span>
+            {selectedPost.media && selectedPost.media.length > 0 && (
+              <div className="marketplace-detail-media">
+                {selectedPost.media.map((item, index) => {
+                  const { data } = getSupabaseClient().storage.from(MARKETPLACE_MEDIA_BUCKET).getPublicUrl(item.path)
+                  return item.type === 'video' ? (
+                    <video key={item.path} src={data.publicUrl} controls playsInline preload="metadata" aria-label={`${selectedPost.item_name} 영상 ${index + 1}`} />
+                  ) : (
+                    <img key={item.path} src={data.publicUrl} alt={`${selectedPost.item_name} 사진 ${index + 1}`} />
+                  )
+                })}
+              </div>
+            )}
+            <p className="marketplace-condition">상태 · {selectedPost.item_condition || '정보 없음'}</p>
+            {isExchange ? (
+              <p className="marketplace-desired"><span>찾는 포카</span>{selectedPost.desired_item || '정보 없음'}</p>
+            ) : (
+              <>
+                <p className="marketplace-price">{(selectedPost.price_krw || 0).toLocaleString('ko-KR')}원</p>
+                <p className="marketplace-shipping">{selectedPost.shipping_fee_krw === 0 ? '무료배송' : selectedPost.shipping_fee_krw != null ? `택배비 별도 · ${selectedPost.shipping_fee_krw.toLocaleString('ko-KR')}원` : '택배비 정보 없음'}</p>
+              </>
+            )}
+            {selectedPost.description && <p className="marketplace-description marketplace-detail-description">{selectedPost.description}</p>}
+            <p className="marketplace-contact-note">{isExchange ? '교환 문의 기능은 준비 중이에요.' : '안전결제 연동 전이라 현재 사이트에서 결제할 수 없어요.'}</p>
+          </section>
+        </div>
       )}
 
       {isFormOpen && (
