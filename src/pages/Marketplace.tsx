@@ -191,7 +191,9 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                     <p className="marketplace-price">{(post.price_krw || 0).toLocaleString('ko-KR')}원</p>
                   )}
                   {post.description && <p className="marketplace-description">{post.description}</p>}
-                  <p className="marketplace-contact-note">문의와 결제 기능은 준비 중이에요.</p>
+                  <p className="marketplace-contact-note">
+                    {isExchange ? '교환 문의 기능은 준비 중이에요.' : '안전결제 연동 전이라 현재 사이트에서 결제할 수 없어요.'}
+                  </p>
                 </>
               ) : (
                 <div className="marketplace-locked-details">
@@ -205,10 +207,25 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
         </div>
       )}
 
-      <aside className="marketplace-safety">
-        <h2>안전한 거래를 위해</h2>
-        <p>개인 연락처나 주소를 게시글에 적지 마세요. 직거래는 안전한 공개 장소에서 진행하고, 결제 전 상품과 거래 조건을 충분히 확인해 주세요.</p>
-      </aside>
+      {isExchange ? (
+        <aside className="marketplace-safety">
+          <h2>안전한 교환을 위해</h2>
+          <p>개인 연락처나 주소를 게시글에 적지 마세요. 교환 조건과 배송 방법을 충분히 확인하고, 개인정보는 안전한 방법으로 주고받아 주세요.</p>
+        </aside>
+      ) : (
+        <aside className="marketplace-safety marketplace-transaction-notice" aria-labelledby="marketplace-transaction-title">
+          <span className="marketplace-notice-label">거래 전 꼭 확인해 주세요</span>
+          <h2 id="marketplace-transaction-title">판매자와 구매자 간의 거래입니다</h2>
+          <p>덕질 원정대는 판매자와 구매자를 연결하는 중개 플랫폼입니다. 상품 설명과 발송 등 거래 내용은 판매자가 책임지고, 운영자는 안전결제 절차와 신고·분쟁 접수를 지원합니다. 관련 법령에 따른 책임과 의무는 이 안내로 제한되지 않습니다.</p>
+          <div className="marketplace-payment-flow" aria-label="안전결제 예정 흐름">
+            <span>구매자 결제</span><span aria-hidden="true">→</span>
+            <span>대금 예치</span><span aria-hidden="true">→</span>
+            <span>구매확정</span><span aria-hidden="true">→</span>
+            <span>판매자 지급</span>
+          </div>
+          <p className="marketplace-payment-status">현재 안전결제 연동 전이라 사이트에서 결제·대금 예치·지급은 할 수 없습니다. 사이트 밖에서 송금한 거래는 이 결제 절차의 보호를 받지 않습니다.</p>
+        </aside>
+      )}
 
       {isFormOpen && (
         <div className="record-modal-overlay" onClick={() => !isSaving && setIsFormOpen(false)}>
