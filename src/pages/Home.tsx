@@ -1,131 +1,125 @@
-
-import '../App.css'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useState } from 'react'
+import '../App.css'
 import './Home.css'
 
+const menuItems = [
+  { to: '/records', icon: '✧', title: '원정 기록', note: '함께한 순간들', className: 'bubble-records' },
+  { to: '/map', icon: '⌖', title: '맛집 지도', note: '도경수의 발자취', className: 'bubble-map' },
+  { to: '/community', icon: '♡', title: '정보 공유', note: '팬들의 이야기', className: 'bubble-community' },
+  { to: '/market/photocards', icon: '▣', title: '포카 교환', note: '마음을 나눠요', className: 'bubble-photocards' },
+  { to: '/market/goods', icon: '✦', title: '굿즈 판매', note: '소장품 둘러보기', className: 'bubble-goods' },
+]
+
+function clamp(value: number) {
+  return Math.min(1, Math.max(0, value))
+}
+
 function Home() {
-  const [isConcertOpen, setIsConcertOpen] = useState(false)
+  const journeyRef = useRef<HTMLElement>(null)
+  const [areBubblesVisible, setAreBubblesVisible] = useState(false)
+
+  useEffect(() => {
+    let frame = 0
+    const updateScrollScene = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const journey = journeyRef.current
+        if (!journey) return
+
+        const distance = Math.max(1, journey.offsetHeight - window.innerHeight)
+        const progress = clamp(-journey.getBoundingClientRect().top / distance)
+        const doorOpen = clamp((progress - 0.06) / 0.34)
+        const cameraDive = clamp((progress - 0.27) / 0.5)
+        const menuReveal = clamp((progress - 0.61) / 0.24)
+
+        journey.style.setProperty('--scroll-progress', progress.toFixed(3))
+        journey.style.setProperty('--door-left-angle', `${(-116 * doorOpen).toFixed(2)}deg`)
+        journey.style.setProperty('--door-right-angle', `${(116 * doorOpen).toFixed(2)}deg`)
+        journey.style.setProperty('--camera-zoom', (1 + cameraDive * 1.65).toFixed(3))
+        journey.style.setProperty('--room-reveal', doorOpen.toFixed(3))
+        journey.style.setProperty('--back-character-alpha', (1 - doorOpen).toFixed(3))
+        journey.style.setProperty('--back-character-scale', (1 - progress * 0.16).toFixed(3))
+        journey.style.setProperty('--intro-alpha', (1 - cameraDive).toFixed(3))
+        journey.style.setProperty('--intro-offset-y', `${(-progress * 45).toFixed(1)}px`)
+        journey.style.setProperty('--menu-progress', menuReveal.toFixed(3))
+        journey.style.setProperty('--bubble-offset-y', `${((1 - menuReveal) * 30).toFixed(1)}px`)
+        journey.style.setProperty('--bubble-scale', (0.82 + menuReveal * 0.18).toFixed(3))
+        setAreBubblesVisible((visible) => visible !== (menuReveal > 0.04) ? menuReveal > 0.04 : visible)
+      })
+    }
+
+    updateScrollScene()
+    window.addEventListener('scroll', updateScrollScene, { passive: true })
+    window.addEventListener('resize', updateScrollScene)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', updateScrollScene)
+      window.removeEventListener('resize', updateScrollScene)
+    }
+  }, [])
 
   return (
-    <>
-      {/* HERO */}
-      <section className={`hero hero-diary${isConcertOpen ? ' is-open' : ''}`} id="home">
-        <div className="hero-content hero-diary-content">
-          <span className="eyebrow">OUR FAN JOURNEY</span>
-
-          <h1>
-            다이어리 문을 열면
-            <br />
-            <span>그날의 콘서트가 펼쳐져요</span>
-          </h1>
-
-          <p>
-            도경수와 함께했던 순간을 한 페이지에 담았어요.
-            <br />
-            문을 열어 우리만의 무대를 만나 보세요.
-          </p>
-
-          <button
-            type="button"
-            className="hero-button diary-toggle"
-            aria-expanded={isConcertOpen}
-            aria-controls="diary-concert-scene"
-            onClick={() => setIsConcertOpen((open) => !open)}
-          >
-            {isConcertOpen ? '문 닫기' : '다이어리 문 열기'} <span>{isConcertOpen ? '←' : '✦'}</span>
-          </button>
-          <Link to="/records" className="diary-record-link">나의 원정 기록 보기 <span>↗</span></Link>
-        </div>
-
-        <div className="diary-visual" id="diary-concert-scene" aria-label="다이어리 문을 열어 콘서트 장면 보기">
-          <div className="concert-room" aria-hidden={!isConcertOpen}>
-            <div className="room-topline"><span>DIARY NO. 01</span><span>OUR DEAREST MOMENT</span></div>
-            <div className="concert-stage">
-              <span className="stage-beam stage-beam-left" />
-              <span className="stage-beam stage-beam-right" />
-              <div className="stage-screen">
-                <span className="stage-kicker">A NIGHT TO REMEMBER</span>
+    <section className="home-journey" id="home" ref={journeyRef}>
+      <div className="journey-sticky" aria-label="스크롤해서 다이어리 속 콘서트장으로 들어가 보세요">
+        <div className="journey-world">
+          <div className="journey-scene" aria-hidden="true">
+            <div className="concert-background">
+              <div className="concert-glow" />
+              <div className="concert-beam concert-beam-left" />
+              <div className="concert-beam concert-beam-right" />
+              <div className="concert-screen">
+                <span>A NIGHT TO REMEMBER</span>
                 <strong>도경수</strong>
-                <span className="stage-title">CONCERT</span>
-                <img className="stage-performer" src={`${import.meta.env.BASE_URL}hero-character.png`} alt="무대 위에서 노래하는 도경수 캐릭터" />
+                <small>CONCERT</small>
+                <img src={`${import.meta.env.BASE_URL}hero-character.png`} alt="" />
               </div>
-              <div className="stage-platform" />
-              <div className="concert-crowd" aria-hidden="true">
-                {Array.from({ length: 32 }, (_, index) => <i key={index} />)}
+              <div className="concert-platform" />
+              <div className="concert-audience">
+                {Array.from({ length: 48 }, (_, index) => <i key={index} />)}
               </div>
-              <span className="stage-caption">언젠가 다시 펼쳐 볼 오늘의 장면</span>
+              <span className="concert-scene-caption">우리의 마음이 만나는 곳</span>
             </div>
+
+            <div className="door-frame">
+              <div className="door-leaf door-leaf-left"><span>OUR FAN JOURNEY</span><i /></div>
+              <div className="door-leaf door-leaf-right"><span>DOH KYUNGSOO</span><i /></div>
+            </div>
+
+            <img
+              className="journey-character-back"
+              src={`${import.meta.env.BASE_URL}hero-character-back.png`}
+              alt=""
+            />
           </div>
-          <div className="diary-frame">
-            <div className="diary-door diary-door-left"><span>OUR FAN JOURNEY</span><i /></div>
-            <div className="diary-door diary-door-right"><span>DOH KYUNGSOO</span><i /></div>
+
+          <div className="journey-intro">
+            <span className="eyebrow">OUR FAN JOURNEY</span>
+            <h1>다이어리 문을 열고<br /><span>그날의 콘서트 속으로</span></h1>
+            <p>스크롤을 내려 우리만의 무대에 들어가 보세요.</p>
+            <span className="scroll-cue"><i /> SCROLL TO ENTER</span>
           </div>
-          <img
-            className="diary-character-back"
-            src={`${import.meta.env.BASE_URL}hero-character-back.png`}
-            alt="다이어리 앞에 선 캐릭터의 뒷모습"
-          />
-          <span className="diary-visual-hint">{isConcertOpen ? '오늘의 무대가 열렸어요' : '문을 열어 보세요'}</span>
+
+          <nav className={`concert-bubbles${areBubblesVisible ? ' is-visible' : ''}`} aria-label="덕질 원정대 메뉴">
+            {menuItems.map((item) => (
+              <Link
+                key={item.to}
+                className={`concert-bubble ${item.className}`}
+                to={item.to}
+                tabIndex={areBubblesVisible ? 0 : -1}
+                aria-hidden={!areBubblesVisible}
+              >
+                <span className="bubble-icon">{item.icon}</span>
+                <span className="bubble-copy"><strong>{item.title}</strong><small>{item.note}</small></span>
+                <span className="bubble-arrow">↗</span>
+              </Link>
+            ))}
+          </nav>
+
+          <span className="journey-progress-label">SCROLL TO DISCOVER</span>
         </div>
-      </section>
-
-      {/* MENU */}
-      <section className="welcome" id="records">
-        <span className="section-label">EXPEDITION MENU</span>
-        <h2>우리의 덕질 원정대</h2>
-        <p>좋아하는 마음을 기록하고 함께 나누는 공간</p>
-
-        <div className="menu-grid">
-          <Link className="menu-card" to="/records">
-            <span className="card-icon">▣</span>
-            <span className="card-number">01</span>
-            <h3>원정 기록</h3>
-            <p>콘서트, 무대인사, 팝업스토어<br />우리의 소중한 순간들</p>
-            <span className="card-arrow">↗</span>
-          </Link>
-
-          <Link className="menu-card" to="/map">
-            <span className="card-icon">⌖</span>
-            <span className="card-number">02</span>
-            <h3>도경수 맛집 지도</h3>
-            <p>함께 가고 싶은 맛집과<br />덕질 코스를 찾아봐요</p>
-            <span className="card-arrow">↗</span>
-          </Link>
-
-          <Link className="menu-card" to="/community">
-            <span className="card-icon">▱</span>
-            <span className="card-number">03</span>
-            <h3>정보 공유</h3>
-            <p>팬들끼리 나누는 소식과<br />유용한 정보들</p>
-            <span className="card-arrow">↗</span>
-          </Link>
-
-          <Link className="menu-card" to="/market/photocards">
-            <span className="card-icon">▣</span>
-            <span className="card-number">04</span>
-            <h3>포카 교환</h3>
-            <p>찾는 포카와 보유한 포카를<br />서로 교환해요</p>
-            <span className="card-arrow">↗</span>
-          </Link>
-
-          <Link className="menu-card" to="/market/goods">
-            <span className="card-icon">✧</span>
-            <span className="card-number">05</span>
-            <h3>굿즈 판매</h3>
-            <p>소장 굿즈를 소개하고<br />팬들과 거래해요</p>
-            <span className="card-arrow">↗</span>
-          </Link>
-        </div>
-      </section>
-
-      {/* COMMUNITY */}
-      <section className="community-banner" id="community">
-        <span>OUR LITTLE UNIVERSE</span>
-        <h2>좋아하는 마음은 함께할수록 더 커지니까.</h2>
-        <p>덕질 원정대에서 새로운 추억을 만들어 봐요.</p>
-      </section>
-    </>
+      </div>
+    </section>
   )
 }
 

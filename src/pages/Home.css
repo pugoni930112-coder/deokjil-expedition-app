@@ -1,439 +1,584 @@
-.hero-diary {
-  min-height: min(790px, calc(100vh - 82px));
-  padding: 70px 8% 80px;
-  gap: 5%;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse at 73% 50%, rgba(112, 74, 104, 0.2), transparent 38%),
-    radial-gradient(ellipse at 30% 5%, #222528 0%, #111213 44%, #090909 78%);
+.app:has(.home-journey) > .header {
+  position: absolute;
+  z-index: 100;
+  top: 0;
+  right: 0;
+  left: 0;
+  border-bottom-color: transparent;
+  background: linear-gradient(180deg, rgba(7, 7, 10, 0.72), transparent);
 }
 
-.hero-diary-content {
-  z-index: 5;
-  flex: 1 1 42%;
-  max-width: 520px;
+.app:has(.home-journey) > .footer {
+  display: none;
 }
 
-.hero-diary h1 {
-  font-size: clamp(36px, 4.3vw, 57px);
-  word-break: keep-all;
-}
-
-.hero-diary h1 span {
-  color: #d8c2d4;
-}
-
-.hero-diary .hero-content p {
-  color: #b6b4b8;
-  font-size: 14px;
-  word-break: keep-all;
-}
-
-.diary-toggle {
-  border: 0;
-  cursor: pointer;
-}
-
-.diary-toggle span {
-  transition: transform 0.35s ease;
-}
-
-.is-open .diary-toggle span {
-  transform: translateX(-4px);
-}
-
-.diary-record-link {
-  display: block;
-  width: fit-content;
-  margin-top: 18px;
-  color: #b9b2bb;
-  font-size: 12px;
-  transition: color 0.2s;
-}
-
-.diary-record-link:hover {
-  color: #fff;
-}
-
-.diary-record-link span {
-  margin-left: 5px;
-}
-
-.diary-visual {
+.home-journey {
+  --scroll-progress: 0;
+  --door-left-angle: 0deg;
+  --door-right-angle: 0deg;
+  --camera-zoom: 1;
+  --room-reveal: 0;
+  --back-character-alpha: 1;
+  --intro-alpha: 1;
+  --menu-progress: 0;
   position: relative;
+  height: 340vh;
+  background: #07070a;
+}
+
+.journey-sticky {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
   isolation: isolate;
-  flex: 0 1 560px;
-  width: min(52vw, 560px);
-  height: min(650px, 76vh);
-  min-height: 500px;
-  perspective: 1500px;
+  background: #07070a;
 }
 
-.concert-room {
+.journey-world {
   position: absolute;
-  inset: 5% 5% 8%;
-  overflow: hidden;
-  border: 1px solid rgba(235, 197, 232, 0.55);
-  border-radius: 48% 48% 12px 12px / 23% 23% 12px 12px;
-  background:
-    radial-gradient(ellipse at 50% 8%, rgba(255, 220, 255, 0.98), transparent 5%),
-    radial-gradient(ellipse at 50% 12%, rgba(206, 89, 206, 0.75), transparent 30%),
-    linear-gradient(180deg, #462441 0%, #21142e 42%, #100f19 100%);
-  box-shadow: 0 0 55px rgba(221, 130, 217, 0.2), inset 0 0 60px rgba(0, 0, 0, 0.55);
-  opacity: 0.4;
-  transform: scale(0.94);
-  transition: opacity 0.8s ease 0.2s, transform 0.9s ease 0.2s;
-}
-
-.is-open .concert-room {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.room-topline {
-  position: absolute;
-  top: 8%;
-  left: 10%;
-  right: 10%;
-  display: flex;
-  justify-content: space-between;
-  color: rgba(255, 235, 255, 0.74);
-  font-size: 8px;
-  letter-spacing: 2px;
-}
-
-.concert-stage {
-  position: absolute;
-  inset: 18% 8% 0;
+  inset: 0;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 50% 65%, rgba(209, 79, 184, 0.6), transparent 48%),
-    linear-gradient(180deg, rgba(26, 14, 33, 0.12), rgba(5, 5, 12, 0.9));
+    radial-gradient(ellipse at 50% 50%, rgba(95, 52, 91, 0.28), transparent 37%),
+    radial-gradient(ellipse at 50% 0%, #201a20, #07070a 70%);
 }
 
-.stage-beam {
+.journey-scene {
   position: absolute;
-  top: -25%;
-  width: 34%;
-  height: 100%;
-  opacity: 0.62;
-  filter: blur(5px);
-  transform-origin: 50% 0;
-  background: linear-gradient(180deg, rgba(255, 230, 255, 0.8), rgba(226, 87, 218, 0.18) 56%, transparent);
-  animation: stage-sweep 5s ease-in-out infinite alternate;
+  inset: 0;
+  transform: scale(var(--camera-zoom));
+  transform-origin: 50% 52%;
+  will-change: transform;
 }
 
-.stage-beam-left {
-  left: 13%;
-  transform: rotate(-22deg);
-}
-
-.stage-beam-right {
-  right: 13%;
-  transform: rotate(22deg);
-  animation-delay: -2s;
-  background: linear-gradient(180deg, rgba(223, 236, 255, 0.8), rgba(88, 143, 255, 0.18) 56%, transparent);
-}
-
-.stage-screen {
+.concert-background {
   position: absolute;
-  z-index: 2;
-  top: 13%;
+  inset: 0;
+  overflow: hidden;
+  opacity: var(--room-reveal);
+  background:
+    radial-gradient(ellipse at 50% 33%, rgba(255, 199, 255, 0.8), transparent 2%),
+    radial-gradient(ellipse at 50% 38%, rgba(194, 71, 190, 0.72), transparent 26%),
+    radial-gradient(ellipse at 50% 75%, rgba(90, 28, 97, 0.86), transparent 45%),
+    linear-gradient(180deg, #27132d 0%, #1b1024 43%, #090910 100%);
+}
+
+.concert-glow {
+  position: absolute;
+  top: 14%;
   left: 50%;
-  width: 68%;
-  height: 50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-top: 8%;
-  overflow: hidden;
-  border: 1px solid rgba(255, 230, 255, 0.32);
-  background: radial-gradient(ellipse at 50% 30%, rgba(237, 144, 222, 0.52), rgba(66, 36, 81, 0.72) 58%, rgba(26, 17, 40, 0.9));
-  box-shadow: 0 0 28px rgba(236, 155, 238, 0.25);
+  width: min(80vw, 1050px);
+  height: 65%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(205, 89, 211, 0.22), transparent 70%);
+  filter: blur(24px);
   transform: translateX(-50%);
 }
 
-.stage-kicker,
-.stage-title {
-  position: relative;
-  z-index: 3;
-  color: #f3d9f3;
-  font-size: 8px;
-  letter-spacing: 3px;
-}
-
-.stage-screen strong {
-  position: relative;
-  z-index: 3;
-  margin: 8px 0 2px;
-  color: #fff7ff;
-  font-size: clamp(20px, 3vw, 34px);
-  letter-spacing: 0.2em;
-  text-shadow: 0 0 22px rgba(255, 211, 255, 0.8);
-}
-
-.stage-performer {
+.concert-beam {
   position: absolute;
+  top: -14%;
+  z-index: 1;
+  width: 34vw;
+  height: 90vh;
+  opacity: 0.52;
+  filter: blur(12px);
+  transform-origin: 50% 0;
+  background: linear-gradient(180deg, rgba(255, 232, 255, 0.8), rgba(224, 106, 230, 0.2) 62%, transparent);
+  animation: concert-light 6s ease-in-out infinite alternate;
+}
+
+.concert-beam-left {
+  left: 12%;
+  transform: rotate(-28deg);
+}
+
+.concert-beam-right {
+  right: 12%;
+  transform: rotate(28deg);
+  animation-delay: -3s;
+  background: linear-gradient(180deg, rgba(222, 238, 255, 0.75), rgba(87, 136, 255, 0.18) 62%, transparent);
+}
+
+.concert-screen {
+  position: absolute;
+  top: 16%;
+  left: 50%;
+  width: min(48vw, 700px);
+  height: 45%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 2.4vh;
+  overflow: hidden;
+  border: 1px solid rgba(255, 221, 255, 0.28);
+  background:
+    radial-gradient(ellipse at 50% 32%, rgba(235, 131, 223, 0.52), transparent 66%),
+    linear-gradient(180deg, rgba(80, 39, 87, 0.56), rgba(18, 11, 28, 0.75));
+  box-shadow: 0 0 72px rgba(233, 134, 228, 0.2), inset 0 0 60px rgba(0, 0, 0, 0.32);
+  transform: translateX(-50%);
+}
+
+.concert-screen > span,
+.concert-screen > small {
+  position: relative;
   z-index: 2;
-  right: 1%;
-  bottom: -23%;
-  width: 50%;
+  color: rgba(255, 236, 255, 0.83);
+  font-size: clamp(7px, 0.8vw, 11px);
+  letter-spacing: 0.34em;
+}
+
+.concert-screen > strong {
+  position: relative;
+  z-index: 2;
+  margin: 1.2vh 0 0.4vh;
+  color: #fff8ff;
+  font-size: clamp(34px, 6.4vw, 86px);
+  letter-spacing: 0.28em;
+  text-shadow: 0 0 28px rgba(255, 202, 255, 0.88);
+}
+
+.concert-screen > img {
+  position: absolute;
+  right: 7%;
+  bottom: -26%;
   height: 100%;
+  max-width: 42%;
   object-fit: contain;
   object-position: center bottom;
-  filter: drop-shadow(0 0 12px rgba(255, 210, 255, 0.45));
+  filter: drop-shadow(0 0 20px rgba(255, 202, 255, 0.58));
 }
 
-.stage-platform {
+.concert-platform {
+  position: absolute;
+  z-index: 2;
+  right: 17%;
+  bottom: 25%;
+  left: 17%;
+  height: 4%;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, #d780d6 20%, #fff0ff 50%, #ce78cb 80%, transparent);
+  box-shadow: 0 0 42px rgba(231, 137, 225, 0.95);
+}
+
+.concert-audience {
   position: absolute;
   z-index: 3;
-  left: 11%;
-  right: 11%;
-  bottom: 24%;
-  height: 6%;
-  border-radius: 50%;
-  background: linear-gradient(90deg, transparent, #edaceb 20%, #fff 50%, #d482ce 80%, transparent);
-  box-shadow: 0 0 24px #dd85d2;
-}
-
-.concert-crowd {
-  position: absolute;
-  z-index: 4;
   right: -2%;
   bottom: -3%;
   left: -2%;
-  height: 35%;
+  height: 37%;
   display: flex;
   align-items: flex-end;
   justify-content: space-around;
   gap: 3px;
-  padding: 0 4%;
-  background: linear-gradient(180deg, transparent, rgba(8, 7, 15, 0.94) 35%);
+  padding: 0 2%;
+  background: linear-gradient(180deg, transparent, rgba(5, 5, 11, 0.95) 40%);
 }
 
-.concert-crowd i {
+.concert-audience i {
   position: relative;
-  width: 4%;
-  height: 61%;
+  width: 3.8%;
+  height: 56%;
   border-radius: 45% 45% 0 0;
-  background: linear-gradient(180deg, #22202e, #080810);
+  background: linear-gradient(180deg, #292531, #07070d);
 }
 
-.concert-crowd i:nth-child(3n)::before,
-.concert-crowd i:nth-child(4n)::before {
+.concert-audience i:nth-child(2n) { height: 48%; }
+.concert-audience i:nth-child(3n) { height: 64%; }
+
+.concert-audience i:nth-child(3n)::before,
+.concert-audience i:nth-child(4n)::before {
   content: '';
   position: absolute;
-  top: -45%;
+  top: -46%;
   left: 50%;
   width: 2px;
-  height: 33%;
-  background: #d5ffb8;
-  box-shadow: 0 0 7px 2px rgba(183, 255, 153, 0.8);
+  height: 34%;
+  background: #dbffbe;
+  box-shadow: 0 0 10px 3px rgba(187, 255, 160, 0.86);
   transform: rotate(-12deg);
 }
 
-.stage-caption {
+.concert-audience i:nth-child(4n)::before {
+  background: #f5d1ff;
+  box-shadow: 0 0 10px 3px rgba(235, 177, 255, 0.86);
+}
+
+.concert-scene-caption {
   position: absolute;
   z-index: 5;
   right: 0;
-  bottom: 7%;
+  bottom: 8%;
   left: 0;
-  color: rgba(255, 255, 255, 0.75);
-  font-size: 9px;
-  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 11px;
+  letter-spacing: 0.22em;
   text-align: center;
 }
 
-.diary-frame {
+.door-frame {
   position: absolute;
-  z-index: 3;
-  inset: 3% 1% 5%;
+  z-index: 5;
+  top: 33%;
+  left: 50%;
+  width: min(52vw, 700px);
+  height: min(65vh, 680px);
+  min-height: 430px;
   display: flex;
+  perspective: 1800px;
+  transform: translateX(-50%);
   transform-style: preserve-3d;
-  pointer-events: none;
 }
 
-.diary-door {
+.door-leaf {
   position: relative;
   width: 50%;
   height: 100%;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(240, 219, 188, 0.8);
-  color: #f1dfc7;
+  border: 1px solid rgba(242, 222, 195, 0.88);
+  color: #f3e3cf;
   background:
-    radial-gradient(ellipse at 50% 40%, rgba(255, 243, 217, 0.11), transparent 42%),
-    repeating-linear-gradient(90deg, transparent 0 31px, rgba(0, 0, 0, 0.1) 32px 34px),
-    linear-gradient(110deg, #5f3534, #36202a 48%, #69413e);
-  box-shadow: inset 0 0 35px rgba(0, 0, 0, 0.3), 0 20px 60px rgba(0, 0, 0, 0.5);
+    radial-gradient(ellipse at 50% 38%, rgba(255, 246, 224, 0.13), transparent 42%),
+    repeating-linear-gradient(90deg, transparent 0 42px, rgba(10, 3, 7, 0.18) 43px 46px),
+    linear-gradient(112deg, #603c3b, #35232b 50%, #714744);
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.28), 0 18px 90px rgba(0, 0, 0, 0.48);
   backface-visibility: hidden;
-  transition: transform 1s cubic-bezier(0.2, 0.75, 0.15, 1), filter 0.8s, opacity 0.7s;
+  will-change: transform;
 }
 
-.diary-door-left {
+.door-leaf-left {
+  z-index: 2;
+  border-radius: 50% 0 0 12px / 24% 0 0 4%;
+  border-right-color: rgba(255, 236, 211, 0.45);
   transform-origin: left center;
-  border-radius: 48% 0 0 10px / 22% 0 0 4%;
+  transform: rotateY(var(--door-left-angle));
 }
 
-.diary-door-right {
+.door-leaf-right {
+  border-radius: 0 50% 12px 0 / 0 24% 4% 0;
+  border-left-color: rgba(20, 10, 14, 0.4);
   transform-origin: right center;
-  border-radius: 0 48% 10px 0 / 0 22% 4% 0;
+  transform: rotateY(var(--door-right-angle));
 }
 
-.diary-door span {
+.door-leaf span {
   position: absolute;
-  top: 15%;
-  color: rgba(255, 235, 206, 0.9);
-  font-size: 9px;
-  letter-spacing: 3px;
+  top: 11%;
+  color: rgba(255, 238, 212, 0.84);
+  font-size: clamp(7px, 0.8vw, 10px);
+  letter-spacing: 0.34em;
   writing-mode: vertical-rl;
 }
 
-.diary-door i {
+.door-leaf i {
   position: absolute;
-  top: 52%;
-  width: 10px;
-  height: 10px;
-  border: 1px solid #ead2a5;
+  top: 53%;
+  width: 13px;
+  height: 13px;
+  border: 1px solid #f2d5a0;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff4ce, #a88652 72%);
-  box-shadow: 0 0 12px rgba(255, 218, 150, 0.4);
+  background: radial-gradient(circle at 35% 30%, #fff5d4, #a78654 75%);
+  box-shadow: 0 0 18px rgba(255, 219, 153, 0.58);
 }
 
-.diary-door-left i {
-  right: 5%;
-}
+.door-leaf-left i { right: 5%; }
+.door-leaf-right i { left: 5%; }
 
-.diary-door-right i {
-  left: 5%;
-}
-
-.is-open .diary-door-left {
-  filter: brightness(0.45);
-  transform: rotateY(-116deg);
-}
-
-.is-open .diary-door-right {
-  filter: brightness(0.45);
-  transform: rotateY(116deg);
-}
-
-.diary-character-back {
+.journey-character-back {
   position: absolute;
-  z-index: 4;
+  z-index: 6;
   bottom: 0;
   left: 50%;
-  width: 48%;
-  height: 82%;
+  height: min(62vh, 610px);
+  max-width: 34vw;
   object-fit: contain;
   object-position: center bottom;
-  transform: translateX(-50%);
-  filter: drop-shadow(0 14px 25px rgba(0, 0, 0, 0.45));
-  transition: opacity 0.35s ease, transform 0.75s cubic-bezier(0.2, 0.75, 0.15, 1);
+  opacity: var(--back-character-alpha);
+  transform: translateX(-50%) scale(var(--back-character-scale, 1));
+  transform-origin: center bottom;
+  filter: drop-shadow(0 18px 35px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
 }
 
-.is-open .diary-character-back {
-  opacity: 0;
-  transform: translate(-130%, 5%) scale(0.88);
-}
-
-.diary-visual-hint {
+.journey-intro {
   position: absolute;
-  z-index: 5;
+  z-index: 8;
+  top: 11%;
   right: 0;
-  bottom: 1%;
   left: 0;
-  color: #c4b4c4;
-  font-size: 10px;
-  letter-spacing: 2px;
+  max-width: 100%;
+  opacity: var(--intro-alpha);
+  transform: translateY(var(--intro-offset-y, 0px));
+  pointer-events: none;
   text-align: center;
-  text-transform: uppercase;
-  transition: opacity 0.3s;
 }
 
-@keyframes stage-sweep {
-  from { opacity: 0.3; }
-  to { opacity: 0.9; }
+.journey-intro h1 {
+  margin: 18px 0 12px;
+  font-size: clamp(34px, 4.5vw, 58px);
+  line-height: 1.45;
+  letter-spacing: -2.5px;
+  word-break: keep-all;
+  text-shadow: 0 2px 30px rgba(0, 0, 0, 0.55);
 }
 
-@media (max-width: 900px) {
-  .hero-diary {
-    min-height: auto;
-    padding: 58px 7% 64px;
-    flex-direction: column;
-    align-items: center;
-    gap: 32px;
+.journey-intro h1 span {
+  color: #e0c8df;
+}
+
+.journey-intro p {
+  margin: 0;
+  color: #d1c8d1;
+  font-size: 13px;
+  text-shadow: 0 2px 16px #09070b;
+}
+
+.scroll-cue {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 44px;
+  color: #e2d6e3;
+  font-size: 9px;
+  letter-spacing: 0.3em;
+}
+
+.scroll-cue i {
+  width: 28px;
+  height: 1px;
+  background: #e7c8e6;
+  box-shadow: 0 0 10px #e4a8df;
+}
+
+.concert-bubbles {
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  opacity: var(--menu-progress);
+  visibility: hidden;
+  transition: visibility 0s linear 0.2s;
+  pointer-events: none;
+}
+
+.concert-bubbles.is-visible {
+  visibility: visible;
+  transition-delay: 0s;
+  pointer-events: auto;
+}
+
+.concert-bubble {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 176px;
+  padding: 13px 16px;
+  border: 1px solid rgba(255, 235, 255, 0.65);
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(33, 24, 40, 0.82);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35), 0 0 24px rgba(246, 179, 244, 0.2);
+  backdrop-filter: blur(12px);
+  opacity: var(--menu-progress);
+  transform: translateY(var(--bubble-offset-y, 30px)) scale(var(--bubble-scale, 0.82));
+  transition: background 0.2s, box-shadow 0.2s, opacity 0.3s;
+  animation: bubble-float 5s ease-in-out infinite;
+}
+
+.concert-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: 30px;
+  width: 10px;
+  height: 10px;
+  border-right: 1px solid rgba(255, 235, 255, 0.65);
+  border-bottom: 1px solid rgba(255, 235, 255, 0.65);
+  background: #251c2c;
+  transform: rotate(45deg);
+}
+
+.concert-bubble:hover,
+.concert-bubble:focus-visible {
+  outline: none;
+  background: rgba(77, 47, 79, 0.92);
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.42), 0 0 28px rgba(255, 194, 251, 0.55);
+}
+
+.bubble-icon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #27192b;
+  background: linear-gradient(135deg, #ffe8fb, #ceacd2);
+  font-size: 17px;
+}
+
+.bubble-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.bubble-copy strong {
+  font-size: 12px;
+}
+
+.bubble-copy small {
+  color: #c9bccc;
+  font-size: 9px;
+}
+
+.bubble-arrow {
+  margin-left: auto;
+  color: #e7cae7;
+  font-size: 15px;
+}
+
+.bubble-records { top: 25%; left: 12%; animation-delay: -1s; }
+.bubble-map { top: 30%; right: 11%; animation-delay: -3s; }
+.bubble-community { top: 58%; left: 8%; animation-delay: -2s; }
+.bubble-photocards { right: 9%; bottom: 24%; animation-delay: -4s; }
+.bubble-goods { top: 53%; right: 17%; animation-delay: -2.5s; }
+
+.journey-progress-label {
+  position: absolute;
+  z-index: 11;
+  right: 32px;
+  bottom: 28px;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 8px;
+  letter-spacing: 0.25em;
+  opacity: calc(1 - var(--menu-progress));
+}
+
+@keyframes concert-light {
+  from { opacity: 0.24; }
+  to { opacity: 0.7; }
+}
+
+@keyframes bubble-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -12px; }
+}
+
+@media (max-width: 850px) {
+  .home-journey { height: 310vh; }
+
+  .journey-intro {
+    top: 13%;
+    right: 5%;
+    left: 5%;
+    max-width: 90%;
   }
 
-  .hero-diary-content {
-    width: 100%;
-    max-width: 640px;
-    text-align: center;
+  .door-frame {
+    top: 31%;
+    width: min(82vw, 620px);
+    height: min(67vh, 650px);
   }
 
-  .diary-record-link {
-    margin-right: auto;
-    margin-left: auto;
+  .journey-character-back {
+    height: min(52vh, 530px);
+    max-width: 52vw;
   }
 
-  .diary-visual {
-    flex: 0 1 auto;
-    width: min(100%, 560px);
-    height: 580px;
-    min-height: 0;
+  .concert-screen {
+    top: 19%;
+    width: min(70vw, 740px);
+    height: 40%;
   }
+
+  .bubble-records { top: 22%; left: 4%; }
+  .bubble-map { top: 27%; right: 3%; }
+  .bubble-community { top: 56%; left: 3%; }
+  .bubble-photocards { right: 3%; bottom: 20%; }
+  .bubble-goods { top: 49%; right: 5%; }
 }
 
 @media (max-width: 550px) {
-  .hero-diary {
-    padding: 45px 6% 55px;
-    gap: 22px;
+  .home-journey { height: 300vh; }
+
+  .journey-intro {
+    top: 14%;
+    left: 6%;
+    max-width: 88%;
   }
 
-  .hero-diary h1 {
-    font-size: clamp(27px, 7.5vw, 34px);
+  .journey-intro h1 {
+    margin: 12px 0 8px;
+    font-size: clamp(27px, 8vw, 36px);
     letter-spacing: -1.5px;
   }
 
-  .hero-diary .hero-content p {
-    font-size: 12px;
+  .journey-intro p { font-size: 11px; }
+  .scroll-cue { margin-top: 20px; }
+
+  .door-frame {
+    top: 32%;
+    width: 92vw;
+    height: 56vh;
+    min-height: 360px;
   }
 
-  .diary-visual {
-    width: min(100%, 430px);
-    height: 440px;
+  .door-leaf span {
+    font-size: 6px;
+    letter-spacing: 0.22em;
   }
 
-  .diary-door span {
+  .journey-character-back {
+    height: min(43vh, 420px);
+    max-width: 68vw;
+  }
+
+  .concert-screen {
+    top: 23%;
+    width: 88vw;
+    height: 37%;
+  }
+
+  .concert-screen > strong { font-size: 36px; }
+  .concert-screen > span,
+  .concert-screen > small { font-size: 7px; }
+  .concert-scene-caption { bottom: 9%; font-size: 8px; }
+
+  .concert-bubble {
+    min-width: 144px;
+    gap: 8px;
+    padding: 9px 11px;
+  }
+
+  .bubble-icon {
+    width: 27px;
+    height: 27px;
+    font-size: 14px;
+  }
+
+  .bubble-copy strong { font-size: 10px; }
+  .bubble-copy small { font-size: 8px; }
+  .bubble-arrow { font-size: 12px; }
+
+  .bubble-records { top: 21%; left: 2%; }
+  .bubble-map { top: 31%; right: 1%; }
+  .bubble-community { top: 55%; left: 1%; }
+  .bubble-photocards { right: 1%; bottom: 18%; }
+  .bubble-goods { top: 48%; right: 2%; }
+
+  .journey-progress-label {
+    right: 14px;
+    bottom: 14px;
     font-size: 7px;
-    letter-spacing: 2px;
-  }
-
-  .room-topline {
-    font-size: 6px;
-    letter-spacing: 1px;
-  }
-
-  .stage-kicker,
-  .stage-title {
-    font-size: 6px;
-    letter-spacing: 2px;
-  }
-
-  .stage-screen strong {
-    font-size: 22px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .diary-door,
-  .concert-room,
-  .diary-character-back,
-  .diary-toggle span {
-    transition-duration: 0.01ms;
-  }
-
-  .stage-beam {
-    animation: none;
-  }
+  .journey-scene { transform: none; }
+  .concert-beam,
+  .concert-bubble { animation: none; }
 }
