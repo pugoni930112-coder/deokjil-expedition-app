@@ -77,10 +77,42 @@
   overflow: hidden;
   opacity: var(--room-reveal);
   background:
-    radial-gradient(ellipse at 50% 33%, rgba(255, 199, 255, 0.8), transparent 2%),
-    radial-gradient(ellipse at 50% 38%, rgba(194, 71, 190, 0.72), transparent 26%),
-    radial-gradient(ellipse at 50% 75%, rgba(90, 28, 97, 0.86), transparent 45%),
-    linear-gradient(180deg, #27132d 0%, #1b1024 43%, #090910 100%);
+    radial-gradient(ellipse at 50% 33%, rgba(255, 224, 255, 0.96), transparent 2%),
+    radial-gradient(ellipse at 50% 38%, rgba(226, 104, 226, 0.78), transparent 27%),
+    radial-gradient(ellipse at 18% 54%, rgba(65, 157, 255, 0.24), transparent 28%),
+    radial-gradient(ellipse at 84% 50%, rgba(255, 111, 185, 0.28), transparent 30%),
+    radial-gradient(ellipse at 50% 75%, rgba(111, 38, 139, 0.9), transparent 45%),
+    linear-gradient(180deg, #30163a 0%, #21102f 43%, #090910 100%);
+}
+
+.concert-background::before,
+.concert-background::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+
+.concert-background::before {
+  opacity: 0.76;
+  background-image:
+    radial-gradient(circle, rgba(255, 244, 255, 0.95) 0 1px, transparent 2px),
+    radial-gradient(circle, rgba(174, 228, 255, 0.9) 0 1px, transparent 2px),
+    radial-gradient(circle, rgba(255, 213, 147, 0.86) 0 1.5px, transparent 2.5px);
+  background-size: 137px 119px, 193px 163px, 227px 191px;
+  background-position: 14px 29px, 72px 61px, 35px 108px;
+  animation: concert-sparkle 4s ease-in-out infinite alternate;
+}
+
+.concert-background::after {
+  opacity: 0.36;
+  background:
+    linear-gradient(112deg, transparent 24%, rgba(123, 213, 255, 0.2) 25%, transparent 26%),
+    linear-gradient(73deg, transparent 67%, rgba(255, 139, 213, 0.22) 68%, transparent 69%),
+    linear-gradient(102deg, transparent 43%, rgba(255, 226, 172, 0.16) 44%, transparent 45%);
+  mix-blend-mode: screen;
+  animation: laser-sweep 8s ease-in-out infinite alternate;
 }
 
 .concert-glow {
@@ -93,6 +125,27 @@
   background: radial-gradient(ellipse, rgba(205, 89, 211, 0.22), transparent 70%);
   filter: blur(24px);
   transform: translateX(-50%);
+}
+
+.concert-glow::before,
+.concert-glow::after {
+  content: '';
+  position: absolute;
+  top: -33%;
+  width: 31%;
+  height: 138%;
+  opacity: 0.62;
+  transform-origin: 50% 0;
+  background: linear-gradient(180deg, rgba(255, 246, 255, 0.72), rgba(255, 192, 248, 0.2) 35%, transparent 78%);
+  animation: spotlight-sweep 7s ease-in-out infinite alternate;
+}
+
+.concert-glow::before { left: 16%; transform: rotate(-24deg); }
+.concert-glow::after {
+  right: 13%;
+  background: linear-gradient(180deg, rgba(207, 240, 255, 0.82), rgba(102, 183, 255, 0.2) 39%, transparent 78%);
+  transform: rotate(25deg);
+  animation-delay: -3.5s;
 }
 
 .concert-beam {
@@ -131,12 +184,21 @@
   align-items: center;
   padding-top: 2.4vh;
   overflow: hidden;
-  border: 1px solid rgba(255, 221, 255, 0.28);
+  border: 1px solid rgba(255, 221, 255, 0.48);
   background:
     radial-gradient(ellipse at 50% 32%, rgba(235, 131, 223, 0.52), transparent 66%),
     linear-gradient(180deg, rgba(80, 39, 87, 0.56), rgba(18, 11, 28, 0.75));
-  box-shadow: 0 0 72px rgba(233, 134, 228, 0.2), inset 0 0 60px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 0 26px rgba(255, 183, 250, 0.24), 0 0 100px rgba(233, 134, 228, 0.32), inset 0 0 60px rgba(0, 0, 0, 0.32);
   transform: translateX(-50%);
+}
+
+.concert-screen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(112deg, transparent 26%, rgba(255, 255, 255, 0.12) 42%, transparent 52%);
+  animation: screen-shimmer 6s ease-in-out infinite;
 }
 
 .concert-screen > span,
@@ -178,8 +240,24 @@
   height: 4%;
   border-radius: 50%;
   background: linear-gradient(90deg, transparent, #d780d6 20%, #fff0ff 50%, #ce78cb 80%, transparent);
-  box-shadow: 0 0 42px rgba(231, 137, 225, 0.95);
+  box-shadow: 0 0 18px rgba(255, 237, 255, 0.95), 0 0 42px rgba(231, 137, 225, 0.95), 0 0 90px rgba(138, 85, 255, 0.55);
 }
+
+.concert-platform::before,
+.concert-platform::after {
+  content: '';
+  position: absolute;
+  top: 160%;
+  width: 35%;
+  height: 36vh;
+  opacity: 0.26;
+  filter: blur(13px);
+  transform-origin: 50% 0;
+  background: linear-gradient(180deg, rgba(245, 174, 255, 0.75), transparent);
+}
+
+.concert-platform::before { left: 19%; transform: rotate(15deg); }
+.concert-platform::after { right: 18%; transform: rotate(-15deg); background: linear-gradient(180deg, rgba(113, 190, 255, 0.75), transparent); }
 
 .concert-audience {
   position: absolute;
@@ -224,6 +302,27 @@
   background: #f5d1ff;
   box-shadow: 0 0 10px 3px rgba(235, 177, 255, 0.86);
 }
+
+.concert-audience i:nth-child(5n)::before {
+  background: #a9eaff;
+  box-shadow: 0 0 11px 3px rgba(106, 208, 255, 0.95);
+}
+
+.concert-audience i:nth-child(7n)::before {
+  background: #ffe3a1;
+  box-shadow: 0 0 11px 3px rgba(255, 209, 112, 0.94);
+}
+
+.concert-audience i:nth-child(3n)::before,
+.concert-audience i:nth-child(4n)::before,
+.concert-audience i:nth-child(5n)::before,
+.concert-audience i:nth-child(7n)::before {
+  animation: lightstick-pulse 1.9s ease-in-out infinite alternate;
+}
+
+.concert-audience i:nth-child(4n)::before { animation-delay: -0.7s; }
+.concert-audience i:nth-child(5n)::before { animation-delay: -1.2s; }
+.concert-audience i:nth-child(7n)::before { animation-delay: -0.4s; }
 
 .concert-scene-caption {
   position: absolute;
@@ -517,6 +616,31 @@
   to { opacity: 0.7; }
 }
 
+@keyframes concert-sparkle {
+  from { opacity: 0.32; filter: brightness(0.75); }
+  to { opacity: 0.82; filter: brightness(1.45); }
+}
+
+@keyframes laser-sweep {
+  from { opacity: 0.18; background-position: -4vw 0, 3vw 0, 0 0; }
+  to { opacity: 0.52; background-position: 5vw 0, -4vw 0, 2vw 0; }
+}
+
+@keyframes spotlight-sweep {
+  from { translate: -10px 0; opacity: 0.34; }
+  to { translate: 10px 0; opacity: 0.82; }
+}
+
+@keyframes screen-shimmer {
+  0%, 28% { background-position: -120% 0; }
+  74%, 100% { background-position: 120% 0; }
+}
+
+@keyframes lightstick-pulse {
+  from { opacity: 0.58; filter: brightness(0.76); }
+  to { opacity: 1; filter: brightness(1.6); }
+}
+
 @keyframes bubble-float {
   0%, 100% { translate: 0 0; }
   50% { translate: 0 -12px; }
@@ -634,5 +758,11 @@
 @media (prefers-reduced-motion: reduce) {
   .journey-scene { transform: none; }
   .concert-beam,
+  .concert-background::before,
+  .concert-background::after,
+  .concert-glow::before,
+  .concert-glow::after,
+  .concert-screen::before,
+  .concert-audience i::before,
   .concert-bubble { animation: none; }
 }
