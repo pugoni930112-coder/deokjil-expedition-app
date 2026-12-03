@@ -124,6 +124,23 @@
   overflow-wrap: anywhere;
 }
 
+.marketplace-card-media {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 12px 0 16px;
+}
+
+.marketplace-card-media img,
+.marketplace-card-media video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 5px;
+  background: #090909;
+  object-fit: cover;
+}
+
 .marketplace-condition {
   margin-bottom: 18px;
   color: #909090;
@@ -396,6 +413,78 @@
 
 .marketplace-shipping-fieldset .marketplace-form-hint {
   margin-top: 8px;
+}
+
+.marketplace-media-upload {
+  margin: 5px 0 17px;
+}
+
+.marketplace-media-upload .record-modal-label {
+  margin-bottom: 7px;
+}
+
+.marketplace-media-upload input[type="file"] {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  color: #bfc3c9;
+  font-size: 12px;
+}
+
+.marketplace-media-upload input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 9px 12px;
+  border: 1px solid #5c6269;
+  border-radius: 4px;
+  background: #202326;
+  color: #f1f2f3;
+  cursor: pointer;
+}
+
+.marketplace-media-previews {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.marketplace-media-preview {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #3a3a3a;
+  border-radius: 5px;
+  background: #0d0d0d;
+}
+
+.marketplace-media-preview img,
+.marketplace-media-preview video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.marketplace-media-preview > button {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 25px;
+  height: 25px;
+  border: 1px solid #777;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.78);
+  color: white;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.marketplace-media-preview > span {
+  display: block;
+  padding: 5px 7px;
+  color: #aaa;
+  font-size: 10px;
 }
 
 .marketplace-form-hint {

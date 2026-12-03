@@ -1,9 +1,19 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase'
 import './Marketplace.css'
 
 type ListingType = 'photocard_exchange' | 'goods_sale'
 type ItemCondition = '미개봉' | '새상품' | '상태 좋음' | '사용감 있음'
+type MarketplaceMedia = { path: string; type: 'image' | 'video' }
+type SelectedMarketplaceMedia = { file: File; previewUrl: string; type: 'image' | 'video' }
+
+const MARKETPLACE_MEDIA_BUCKET = 'marketplace-goods-media'
+const MAX_MARKETPLACE_MEDIA_COUNT = 5
+const MAX_MARKETPLACE_MEDIA_SIZE = 25 * 1024 * 1024
+const ALLOWED_MARKETPLACE_MEDIA_TYPES = new Set([
+  'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif',
+  'video/mp4', 'video/webm', 'video/quicktime',
+])
 
 type MarketplacePost = {
   id: string
@@ -14,6 +24,7 @@ type MarketplacePost = {
   item_condition?: ItemCondition
   price_krw?: number | null
   shipping_fee_krw?: number | null
+  media?: MarketplaceMedia[] | null
   description?: string
   status: 'open' | 'reserved' | 'completed'
   created_at: string
@@ -44,6 +55,50 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
   const [form, setForm] = useState(emptyForm)
+  const [selectedMedia, setSelectedMedia] = useState<SelectedMarketplaceMedia[]>([])
+  const previewUrls = useRef(new Set<string>())
+
+  useEffect(() => () => {
+    previewUrls.current.forEach((url) => URL.revokeObjectURL(url))
+    previewUrls.current.clear()
+  }, [])
+
+  const handleMediaSelection = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files || [])
+    event.target.value = ''
+    if (files.length === 0) return
+
+    const invalidFile = files.find((file) =>
+      !ALLOWED_MARKETPLACE_MEDIA_TYPES.has(file.type) || file.size > MAX_MARKETPLACE_MEDIA_SIZE,
+    )
+    if (invalidFile) {
+      setError('JPG, PNG, WEBP, GIF, AVIF, MP4, WEBM, MOV 파일을 올려 주세요. 파일당 최대 25MB예요.')
+      return
+    }
+    if (selectedMedia.length + files.length > MAX_MARKETPLACE_MEDIA_COUNT) {
+      setError(`사진과 영상은 합쳐서 최대 ${MAX_MARKETPLACE_MEDIA_COUNT}개까지 첨부할 수 있어요.`)
+      return
+    }
+
+    const additions = files.map((file) => {
+      const previewUrl = URL.createObjectURL(file)
+      previewUrls.current.add(previewUrl)
+      return { file, previewUrl, type: file.type.startsWith('video/') ? 'video' as const : 'image' as const }
+    })
+    setError('')
+    setSelectedMedia((current) => [...current, ...additions])
+  }
+
+  const removeSelectedMedia = (index: number) => {
+    setSelectedMedia((current) => {
+      const removed = current[index]
+      if (removed) {
+        URL.revokeObjectURL(removed.previewUrl)
+        previewUrls.current.delete(removed.previewUrl)
+      }
+      return current.filter((_, itemIndex) => itemIndex !== index)
+    })
+  }
 
   const loadPosts = useCallback(async () => {
     if (!isSupabaseConfigured()) {
@@ -57,13 +112,13 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     const response = userId
       ? await client
           .from('fan_marketplace_posts')
-          .select('id, listing_type, artist_name, item_name, desired_item, item_condition, price_krw, shipping_fee_krw, description, status, created_at')
+          .select('id, listing_type, artist_name, item_name, desired_item, item_condition, price_krw, shipping_fee_krw, media, description, status, created_at')
           .eq('listing_type', listingType)
           .in('status', ['open', 'reserved'])
           .order('created_at', { ascending: false })
       : await client
           .from('fan_marketplace_posts')
-          .select('id, listing_type, artist_name, item_name, status, created_at')
+          .select('id, listing_type, artist_name, item_name, media, status, created_at')
           .eq('listing_type', listingType)
           .in('status', ['open', 'reserved'])
           .order('created_at', { ascending: false })
@@ -119,29 +174,60 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     }
 
     setIsSaving(true)
-    const { error: saveError } = await getSupabaseClient()
-      .from('fan_marketplace_posts')
-      .insert({
-        user_id: userId,
-        listing_type: listingType,
-        artist_name: form.artistName.trim() || '도경수 · EXO',
-        item_name: itemName,
-        desired_item: isExchange ? desiredItem : null,
-        item_condition: form.condition,
-        price_krw: isExchange ? null : price,
-        shipping_fee_krw: isExchange ? null : shippingFee,
-        description: form.description.trim(),
-      })
-
-    setIsSaving(false)
-    if (saveError) {
-      setError(`글을 저장하지 못했어요: ${saveError.message}`)
-      return
+    const client = getSupabaseClient()
+    const uploadedPaths: string[] = []
+    const uploadedMedia: MarketplaceMedia[] = []
+    const extensionByType: Record<string, string> = {
+      'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+      'image/gif': 'gif', 'image/avif': 'avif', 'video/mp4': 'mp4',
+      'video/webm': 'webm', 'video/quicktime': 'mov',
     }
 
-    setForm(emptyForm)
-    setIsFormOpen(false)
-    await loadPosts()
+    try {
+      if (!isExchange) {
+        for (const item of selectedMedia) {
+          const path = `${userId}/${crypto.randomUUID()}.${extensionByType[item.file.type]}`
+          const { error: uploadError } = await client.storage
+            .from(MARKETPLACE_MEDIA_BUCKET)
+            .upload(path, item.file, { contentType: item.file.type, upsert: false })
+          if (uploadError) throw uploadError
+          uploadedPaths.push(path)
+          uploadedMedia.push({ path, type: item.type })
+        }
+      }
+
+      const { error: saveError } = await client
+        .from('fan_marketplace_posts')
+        .insert({
+          user_id: userId,
+          listing_type: listingType,
+          artist_name: form.artistName.trim() || '도경수 · EXO',
+          item_name: itemName,
+          desired_item: isExchange ? desiredItem : null,
+          item_condition: form.condition,
+          price_krw: isExchange ? null : price,
+          shipping_fee_krw: isExchange ? null : shippingFee,
+          media: isExchange ? [] : uploadedMedia,
+          description: form.description.trim(),
+        })
+      if (saveError) throw saveError
+
+      selectedMedia.forEach((item) => {
+        URL.revokeObjectURL(item.previewUrl)
+        previewUrls.current.delete(item.previewUrl)
+      })
+      setSelectedMedia([])
+      setForm(emptyForm)
+      setIsFormOpen(false)
+      await loadPosts()
+    } catch (saveError) {
+      if (uploadedPaths.length > 0) {
+        await client.storage.from(MARKETPLACE_MEDIA_BUCKET).remove(uploadedPaths)
+      }
+      setError(`글을 저장하지 못했어요: ${saveError instanceof Error ? saveError.message : '사진이나 영상 업로드를 확인해 주세요.'}`)
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   return (
@@ -191,6 +277,18 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
               </div>
               <span className="marketplace-artist">{post.artist_name}</span>
               <h2>{post.item_name}</h2>
+              {!isExchange && post.media && post.media.length > 0 && (
+                <div className="marketplace-card-media" aria-label="상품 사진과 영상">
+                  {post.media.map((item, index) => {
+                    const { data } = getSupabaseClient().storage.from(MARKETPLACE_MEDIA_BUCKET).getPublicUrl(item.path)
+                    return item.type === 'video' ? (
+                      <video key={item.path} src={data.publicUrl} controls preload="metadata" aria-label={`${post.item_name} 영상 ${index + 1}`} />
+                    ) : (
+                      <img key={item.path} src={data.publicUrl} alt={`${post.item_name} 사진 ${index + 1}`} loading="lazy" />
+                    )
+                  })}
+                </div>
+              )}
               {userId ? (
                 <>
                   <p className="marketplace-condition">상태 · {post.item_condition}</p>
@@ -283,6 +381,36 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                     <option>사용감 있음</option>
                   </select>
                 </label>
+                {!isExchange && (
+                  <div className="marketplace-media-upload">
+                    <label className="record-modal-label">
+                      상품 사진 / 영상
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime"
+                        multiple
+                        disabled={isSaving || selectedMedia.length >= MAX_MARKETPLACE_MEDIA_COUNT}
+                        onChange={handleMediaSelection}
+                      />
+                    </label>
+                    <p className="marketplace-form-hint">사진과 영상 합쳐 최대 5개, 파일당 25MB까지 첨부할 수 있어요. 등록하면 상품 페이지에서 공개됩니다.</p>
+                    {selectedMedia.length > 0 && (
+                      <div className="marketplace-media-previews">
+                        {selectedMedia.map((item, index) => (
+                          <div className="marketplace-media-preview" key={item.previewUrl}>
+                            {item.type === 'video' ? (
+                              <video src={item.previewUrl} controls preload="metadata" aria-label={`선택한 상품 영상 ${index + 1}`} />
+                            ) : (
+                              <img src={item.previewUrl} alt={`선택한 상품 사진 ${index + 1}`} />
+                            )}
+                            <button type="button" disabled={isSaving} onClick={() => removeSelectedMedia(index)} aria-label={`첨부 ${index + 1} 삭제`}>×</button>
+                            <span>{item.type === 'video' ? '영상' : '사진'}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
               <div className="marketplace-form-section">
                 <h3>{isExchange ? '교환 조건' : '판매 및 배송'}</h3>
