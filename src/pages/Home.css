@@ -1,0 +1,439 @@
+.hero-diary {
+  min-height: min(790px, calc(100vh - 82px));
+  padding: 70px 8% 80px;
+  gap: 5%;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 73% 50%, rgba(112, 74, 104, 0.2), transparent 38%),
+    radial-gradient(ellipse at 30% 5%, #222528 0%, #111213 44%, #090909 78%);
+}
+
+.hero-diary-content {
+  z-index: 5;
+  flex: 1 1 42%;
+  max-width: 520px;
+}
+
+.hero-diary h1 {
+  font-size: clamp(36px, 4.3vw, 57px);
+  word-break: keep-all;
+}
+
+.hero-diary h1 span {
+  color: #d8c2d4;
+}
+
+.hero-diary .hero-content p {
+  color: #b6b4b8;
+  font-size: 14px;
+  word-break: keep-all;
+}
+
+.diary-toggle {
+  border: 0;
+  cursor: pointer;
+}
+
+.diary-toggle span {
+  transition: transform 0.35s ease;
+}
+
+.is-open .diary-toggle span {
+  transform: translateX(-4px);
+}
+
+.diary-record-link {
+  display: block;
+  width: fit-content;
+  margin-top: 18px;
+  color: #b9b2bb;
+  font-size: 12px;
+  transition: color 0.2s;
+}
+
+.diary-record-link:hover {
+  color: #fff;
+}
+
+.diary-record-link span {
+  margin-left: 5px;
+}
+
+.diary-visual {
+  position: relative;
+  isolation: isolate;
+  flex: 0 1 560px;
+  width: min(52vw, 560px);
+  height: min(650px, 76vh);
+  min-height: 500px;
+  perspective: 1500px;
+}
+
+.concert-room {
+  position: absolute;
+  inset: 5% 5% 8%;
+  overflow: hidden;
+  border: 1px solid rgba(235, 197, 232, 0.55);
+  border-radius: 48% 48% 12px 12px / 23% 23% 12px 12px;
+  background:
+    radial-gradient(ellipse at 50% 8%, rgba(255, 220, 255, 0.98), transparent 5%),
+    radial-gradient(ellipse at 50% 12%, rgba(206, 89, 206, 0.75), transparent 30%),
+    linear-gradient(180deg, #462441 0%, #21142e 42%, #100f19 100%);
+  box-shadow: 0 0 55px rgba(221, 130, 217, 0.2), inset 0 0 60px rgba(0, 0, 0, 0.55);
+  opacity: 0.4;
+  transform: scale(0.94);
+  transition: opacity 0.8s ease 0.2s, transform 0.9s ease 0.2s;
+}
+
+.is-open .concert-room {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.room-topline {
+  position: absolute;
+  top: 8%;
+  left: 10%;
+  right: 10%;
+  display: flex;
+  justify-content: space-between;
+  color: rgba(255, 235, 255, 0.74);
+  font-size: 8px;
+  letter-spacing: 2px;
+}
+
+.concert-stage {
+  position: absolute;
+  inset: 18% 8% 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 65%, rgba(209, 79, 184, 0.6), transparent 48%),
+    linear-gradient(180deg, rgba(26, 14, 33, 0.12), rgba(5, 5, 12, 0.9));
+}
+
+.stage-beam {
+  position: absolute;
+  top: -25%;
+  width: 34%;
+  height: 100%;
+  opacity: 0.62;
+  filter: blur(5px);
+  transform-origin: 50% 0;
+  background: linear-gradient(180deg, rgba(255, 230, 255, 0.8), rgba(226, 87, 218, 0.18) 56%, transparent);
+  animation: stage-sweep 5s ease-in-out infinite alternate;
+}
+
+.stage-beam-left {
+  left: 13%;
+  transform: rotate(-22deg);
+}
+
+.stage-beam-right {
+  right: 13%;
+  transform: rotate(22deg);
+  animation-delay: -2s;
+  background: linear-gradient(180deg, rgba(223, 236, 255, 0.8), rgba(88, 143, 255, 0.18) 56%, transparent);
+}
+
+.stage-screen {
+  position: absolute;
+  z-index: 2;
+  top: 13%;
+  left: 50%;
+  width: 68%;
+  height: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 8%;
+  overflow: hidden;
+  border: 1px solid rgba(255, 230, 255, 0.32);
+  background: radial-gradient(ellipse at 50% 30%, rgba(237, 144, 222, 0.52), rgba(66, 36, 81, 0.72) 58%, rgba(26, 17, 40, 0.9));
+  box-shadow: 0 0 28px rgba(236, 155, 238, 0.25);
+  transform: translateX(-50%);
+}
+
+.stage-kicker,
+.stage-title {
+  position: relative;
+  z-index: 3;
+  color: #f3d9f3;
+  font-size: 8px;
+  letter-spacing: 3px;
+}
+
+.stage-screen strong {
+  position: relative;
+  z-index: 3;
+  margin: 8px 0 2px;
+  color: #fff7ff;
+  font-size: clamp(20px, 3vw, 34px);
+  letter-spacing: 0.2em;
+  text-shadow: 0 0 22px rgba(255, 211, 255, 0.8);
+}
+
+.stage-performer {
+  position: absolute;
+  z-index: 2;
+  right: 1%;
+  bottom: -23%;
+  width: 50%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 0 12px rgba(255, 210, 255, 0.45));
+}
+
+.stage-platform {
+  position: absolute;
+  z-index: 3;
+  left: 11%;
+  right: 11%;
+  bottom: 24%;
+  height: 6%;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, #edaceb 20%, #fff 50%, #d482ce 80%, transparent);
+  box-shadow: 0 0 24px #dd85d2;
+}
+
+.concert-crowd {
+  position: absolute;
+  z-index: 4;
+  right: -2%;
+  bottom: -3%;
+  left: -2%;
+  height: 35%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 3px;
+  padding: 0 4%;
+  background: linear-gradient(180deg, transparent, rgba(8, 7, 15, 0.94) 35%);
+}
+
+.concert-crowd i {
+  position: relative;
+  width: 4%;
+  height: 61%;
+  border-radius: 45% 45% 0 0;
+  background: linear-gradient(180deg, #22202e, #080810);
+}
+
+.concert-crowd i:nth-child(3n)::before,
+.concert-crowd i:nth-child(4n)::before {
+  content: '';
+  position: absolute;
+  top: -45%;
+  left: 50%;
+  width: 2px;
+  height: 33%;
+  background: #d5ffb8;
+  box-shadow: 0 0 7px 2px rgba(183, 255, 153, 0.8);
+  transform: rotate(-12deg);
+}
+
+.stage-caption {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: 7%;
+  left: 0;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 9px;
+  letter-spacing: 1px;
+  text-align: center;
+}
+
+.diary-frame {
+  position: absolute;
+  z-index: 3;
+  inset: 3% 1% 5%;
+  display: flex;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.diary-door {
+  position: relative;
+  width: 50%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(240, 219, 188, 0.8);
+  color: #f1dfc7;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(255, 243, 217, 0.11), transparent 42%),
+    repeating-linear-gradient(90deg, transparent 0 31px, rgba(0, 0, 0, 0.1) 32px 34px),
+    linear-gradient(110deg, #5f3534, #36202a 48%, #69413e);
+  box-shadow: inset 0 0 35px rgba(0, 0, 0, 0.3), 0 20px 60px rgba(0, 0, 0, 0.5);
+  backface-visibility: hidden;
+  transition: transform 1s cubic-bezier(0.2, 0.75, 0.15, 1), filter 0.8s, opacity 0.7s;
+}
+
+.diary-door-left {
+  transform-origin: left center;
+  border-radius: 48% 0 0 10px / 22% 0 0 4%;
+}
+
+.diary-door-right {
+  transform-origin: right center;
+  border-radius: 0 48% 10px 0 / 0 22% 4% 0;
+}
+
+.diary-door span {
+  position: absolute;
+  top: 15%;
+  color: rgba(255, 235, 206, 0.9);
+  font-size: 9px;
+  letter-spacing: 3px;
+  writing-mode: vertical-rl;
+}
+
+.diary-door i {
+  position: absolute;
+  top: 52%;
+  width: 10px;
+  height: 10px;
+  border: 1px solid #ead2a5;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff4ce, #a88652 72%);
+  box-shadow: 0 0 12px rgba(255, 218, 150, 0.4);
+}
+
+.diary-door-left i {
+  right: 5%;
+}
+
+.diary-door-right i {
+  left: 5%;
+}
+
+.is-open .diary-door-left {
+  filter: brightness(0.45);
+  transform: rotateY(-116deg);
+}
+
+.is-open .diary-door-right {
+  filter: brightness(0.45);
+  transform: rotateY(116deg);
+}
+
+.diary-character-back {
+  position: absolute;
+  z-index: 4;
+  bottom: 0;
+  left: 50%;
+  width: 48%;
+  height: 82%;
+  object-fit: contain;
+  object-position: center bottom;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 14px 25px rgba(0, 0, 0, 0.45));
+  transition: opacity 0.35s ease, transform 0.75s cubic-bezier(0.2, 0.75, 0.15, 1);
+}
+
+.is-open .diary-character-back {
+  opacity: 0;
+  transform: translate(-130%, 5%) scale(0.88);
+}
+
+.diary-visual-hint {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: 1%;
+  left: 0;
+  color: #c4b4c4;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-align: center;
+  text-transform: uppercase;
+  transition: opacity 0.3s;
+}
+
+@keyframes stage-sweep {
+  from { opacity: 0.3; }
+  to { opacity: 0.9; }
+}
+
+@media (max-width: 900px) {
+  .hero-diary {
+    min-height: auto;
+    padding: 58px 7% 64px;
+    flex-direction: column;
+    align-items: center;
+    gap: 32px;
+  }
+
+  .hero-diary-content {
+    width: 100%;
+    max-width: 640px;
+    text-align: center;
+  }
+
+  .diary-record-link {
+    margin-right: auto;
+    margin-left: auto;
+  }
+
+  .diary-visual {
+    flex: 0 1 auto;
+    width: min(100%, 560px);
+    height: 580px;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 550px) {
+  .hero-diary {
+    padding: 45px 6% 55px;
+    gap: 22px;
+  }
+
+  .hero-diary h1 {
+    font-size: clamp(27px, 7.5vw, 34px);
+    letter-spacing: -1.5px;
+  }
+
+  .hero-diary .hero-content p {
+    font-size: 12px;
+  }
+
+  .diary-visual {
+    width: min(100%, 430px);
+    height: 440px;
+  }
+
+  .diary-door span {
+    font-size: 7px;
+    letter-spacing: 2px;
+  }
+
+  .room-topline {
+    font-size: 6px;
+    letter-spacing: 1px;
+  }
+
+  .stage-kicker,
+  .stage-title {
+    font-size: 6px;
+    letter-spacing: 2px;
+  }
+
+  .stage-screen strong {
+    font-size: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diary-door,
+  .concert-room,
+  .diary-character-back,
+  .diary-toggle span {
+    transition-duration: 0.01ms;
+  }
+
+  .stage-beam {
+    animation: none;
+  }
+}
