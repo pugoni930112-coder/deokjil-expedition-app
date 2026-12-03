@@ -57,6 +57,8 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
   const [form, setForm] = useState(emptyForm)
   const [selectedMedia, setSelectedMedia] = useState<SelectedMarketplaceMedia[]>([])
   const [selectedPost, setSelectedPost] = useState<MarketplacePost | null>(null)
+  const [isLoadingPostDetails, setIsLoadingPostDetails] = useState(false)
+  const [postDetailsError, setPostDetailsError] = useState('')
   const previewUrls = useRef(new Set<string>())
 
   useEffect(() => () => {
@@ -152,12 +154,27 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     setIsFormOpen(true)
   }
 
-  const handleOpenPost = (post: MarketplacePost) => {
+  const handleOpenPost = async (post: MarketplacePost) => {
     if (!userId) {
       onRequireSignIn()
       return
     }
     setSelectedPost(post)
+    setPostDetailsError('')
+    setIsLoadingPostDetails(true)
+
+    const { data, error: detailError } = await getSupabaseClient()
+      .from('fan_marketplace_posts')
+      .select('id, listing_type, artist_name, item_name, desired_item, item_condition, price_krw, shipping_fee_krw, media, description, status, created_at')
+      .eq('id', post.id)
+      .single()
+
+    setIsLoadingPostDetails(false)
+    if (detailError || !data) {
+      setPostDetailsError('상품 정보를 다시 불러오지 못했어요. 잠시 후 다시 열어 주세요.')
+      return
+    }
+    setSelectedPost((current) => current?.id === post.id ? data as MarketplacePost : current)
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -359,16 +376,18 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
       )}
 
       {selectedPost && (
-        <div className="record-modal-overlay marketplace-detail-overlay" onClick={() => setSelectedPost(null)}>
+        <div className="record-modal-overlay marketplace-detail-overlay" onClick={() => { setSelectedPost(null); setIsLoadingPostDetails(false) }}>
           <section className="record-modal marketplace-modal marketplace-detail-modal" role="dialog" aria-modal="true" aria-labelledby="marketplace-detail-title" onClick={(event) => event.stopPropagation()}>
             <div className="record-modal-header">
               <div>
                 <span className="section-label">{isExchange ? 'FAN EXCHANGE' : 'FAN MARKET'}</span>
                 <h2 id="marketplace-detail-title">{selectedPost.item_name}</h2>
               </div>
-              <button className="record-modal-close" type="button" onClick={() => setSelectedPost(null)} aria-label="상세 창 닫기">×</button>
+              <button className="record-modal-close" type="button" onClick={() => { setSelectedPost(null); setIsLoadingPostDetails(false) }} aria-label="상세 창 닫기">×</button>
             </div>
             <span className="marketplace-artist">{selectedPost.artist_name}</span>
+            {isLoadingPostDetails && <p className="marketplace-detail-loading">상품 정보를 불러오는 중이에요…</p>}
+            {postDetailsError && <p className="marketplace-detail-error" role="alert">{postDetailsError}</p>}
             {selectedPost.media && selectedPost.media.length > 0 && (
               <div className="marketplace-detail-media">
                 {selectedPost.media.map((item, index) => {
@@ -381,16 +400,18 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                 })}
               </div>
             )}
-            <p className="marketplace-condition">상태 · {selectedPost.item_condition || '정보 없음'}</p>
+            <p className="marketplace-condition">상태 · {selectedPost.item_condition || '상태 정보 없음'}</p>
             {isExchange ? (
               <p className="marketplace-desired"><span>찾는 포카</span>{selectedPost.desired_item || '정보 없음'}</p>
             ) : (
               <>
-                <p className="marketplace-price">{(selectedPost.price_krw || 0).toLocaleString('ko-KR')}원</p>
+                <p className="marketplace-price">{selectedPost.price_krw != null ? `${selectedPost.price_krw.toLocaleString('ko-KR')}원` : '판매 가격 정보 없음'}</p>
                 <p className="marketplace-shipping">{selectedPost.shipping_fee_krw === 0 ? '무료배송' : selectedPost.shipping_fee_krw != null ? `택배비 별도 · ${selectedPost.shipping_fee_krw.toLocaleString('ko-KR')}원` : '택배비 정보 없음'}</p>
               </>
             )}
-            {selectedPost.description && <p className="marketplace-description marketplace-detail-description">{selectedPost.description}</p>}
+            {selectedPost.description?.trim()
+              ? <p className="marketplace-description marketplace-detail-description">{selectedPost.description}</p>
+              : <p className="marketplace-description marketplace-detail-description">등록된 상품 설명이 없어요.</p>}
             <p className="marketplace-contact-note">{isExchange ? '교환 문의 기능은 준비 중이에요.' : '안전결제 연동 전이라 현재 사이트에서 결제할 수 없어요.'}</p>
           </section>
         </div>
