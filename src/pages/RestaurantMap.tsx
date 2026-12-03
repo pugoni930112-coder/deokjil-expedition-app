@@ -30,6 +30,7 @@ type RestaurantContribution = {
 
 type RestaurantMapProps = {
   userId?: string
+  userNickname?: string
   onRequireSignIn: () => void
 }
 
@@ -190,7 +191,7 @@ function searchVworldPlaces(query: string): Promise<VworldPlace[]> {
   })
 }
 
-function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
+function RestaurantMap({ userId, userNickname = '', onRequireSignIn }: RestaurantMapProps) {
   const mapElement = useRef<HTMLDivElement>(null)
   const mapRef = useRef<any>(null)
   const vectorSourceRef = useRef<any>(null)
@@ -206,6 +207,11 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
   const [isLoading, setIsLoading] = useState(true)
   const [isMapReady, setIsMapReady] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [profileNickname, setProfileNickname] = useState(userNickname)
+  const [nicknameDraft, setNicknameDraft] = useState(userNickname)
+  const [isNicknameEditorOpen, setIsNicknameEditorOpen] = useState(false)
+  const [isSavingNickname, setIsSavingNickname] = useState(false)
+  const [nicknameError, setNicknameError] = useState('')
   const [mapError, setMapError] = useState('')
   const [error, setError] = useState('')
   const [searchText, setSearchText] = useState('')
@@ -243,6 +249,11 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
   useEffect(() => {
     void loadRestaurants()
   }, [loadRestaurants])
+
+  useEffect(() => {
+    setProfileNickname(userNickname)
+    setNicknameDraft(userNickname)
+  }, [userNickname])
 
   const loadContributions = useCallback(async () => {
     const { data, error: loadError } = await getSupabaseClient()
@@ -513,6 +524,39 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
     setError('')
   }
 
+  const saveNickname = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const nickname = nicknameDraft.trim()
+    if (nickname.length < 2 || nickname.length > 20 || !/^[\p{L}\p{N}_ -]+$/u.test(nickname)) {
+      setNicknameError('닉네임은 한글, 영문, 숫자, 공백, 밑줄, 하이픈을 사용해 2~20자로 입력해 주세요.')
+      return
+    }
+
+    setIsSavingNickname(true)
+    setNicknameError('')
+    const client = getSupabaseClient()
+    try {
+      const { data: currentUser, error: userError } = await client.auth.getUser()
+      if (userError || !currentUser.user) throw userError || new Error('로그인 상태를 확인할 수 없어요.')
+      const { error: updateError } = await client.auth.updateUser({
+        data: { ...currentUser.user.user_metadata, nickname },
+      })
+      if (updateError) throw updateError
+      const { error: refreshError } = await client.auth.refreshSession()
+      if (refreshError) throw refreshError
+      setProfileNickname(nickname)
+      setNicknameDraft(nickname)
+      const { error: syncError } = await client.rpc('sync_my_fan_restaurant_contribution_author_label')
+      if (syncError) throw syncError
+      setIsNicknameEditorOpen(false)
+      await loadContributions()
+    } catch (nicknameSaveError) {
+      setNicknameError(nicknameSaveError instanceof Error ? nicknameSaveError.message : '닉네임을 저장하지 못했어요.')
+    } finally {
+      setIsSavingNickname(false)
+    }
+  }
+
   const beginPickingLocation = () => {
     setIsFormOpen(false)
     setIsPickingLocation(true)
@@ -671,10 +715,28 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
 
       <div className="restaurant-map-toolbar">
         <span>브이월드 2D 지도 · 팬 추천 장소</span>
-        <button type="button" onClick={beginAddingRestaurant}>
-          {userId ? '+ 맛집 등록' : '로그인 후 맛집 등록'}
-        </button>
+        <div className="restaurant-map-toolbar-actions">
+          {userId && profileNickname && (
+            <button className="restaurant-nickname-edit" type="button" onClick={() => { setNicknameDraft(profileNickname); setIsNicknameEditorOpen((open) => !open); setNicknameError('') }}>
+              닉네임: {profileNickname} · 수정
+            </button>
+          )}
+          <button type="button" onClick={beginAddingRestaurant}>
+            {userId ? '+ 맛집 등록' : '로그인 후 맛집 등록'}
+          </button>
+        </div>
       </div>
+
+      {userId && (!profileNickname || isNicknameEditorOpen) && (
+        <form className="restaurant-nickname-panel" onSubmit={saveNickname}>
+          <div><strong>{profileNickname ? '작성자 닉네임 변경' : '작성자 닉네임을 설정해 주세요'}</strong><p>닉네임은 맛집 정보 작성자로 공개 표시됩니다. 전화번호와 X 아이디는 공개되지 않아요.</p></div>
+          <div className="restaurant-nickname-controls">
+            <input required minLength={2} maxLength={20} value={nicknameDraft} onChange={(event) => setNicknameDraft(event.target.value)} placeholder="2~20자 닉네임" aria-label="작성자 닉네임" />
+            <button type="submit" disabled={isSavingNickname}>{isSavingNickname ? '저장 중…' : '닉네임 저장'}</button>
+          </div>
+          {nicknameError && <p className="restaurant-form-error" role="alert">{nicknameError}</p>}
+        </form>
+      )}
 
       {error && <p className="restaurant-map-message" role="status">{error}</p>}
       {isPickingLocation && (
@@ -742,13 +804,13 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
                   <button type="button" onClick={() => setSelectedRestaurant(null)} aria-label="맛집 정보 닫기">×</button>
                 </div>
                 {selectedRestaurant.address && <p className="restaurant-map-detail-address">{selectedRestaurant.address}</p>}
+                <button className="restaurant-contribution-add" type="button" onClick={() => beginAddingContribution(selectedRestaurant)}>
+                  + 이 가게 정보 추가
+                </button>
                 <ContributionHistory
                   items={contributions.filter((item) => item.restaurant_id === selectedRestaurant.id)}
                   emptyText="아직 이 가게에 등록된 추가 정보가 없어요."
                 />
-                <button className="restaurant-contribution-add" type="button" onClick={() => beginAddingContribution(selectedRestaurant)}>
-                  + 이 가게 정보 추가
-                </button>
               </section>
             )}
           </div>
@@ -859,13 +921,13 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
           {selectedRestaurant && (
             <section className="restaurant-sidebar-history">
               <h3>{selectedRestaurant.name} 등록 기록</h3>
+              <button className="restaurant-contribution-add" type="button" onClick={() => beginAddingContribution(selectedRestaurant)}>
+                + 이 가게 정보 추가
+              </button>
               <ContributionHistory
                 items={contributions.filter((item) => item.restaurant_id === selectedRestaurant.id)}
                 emptyText="아직 등록된 추가 정보가 없어요."
               />
-              <button className="restaurant-contribution-add" type="button" onClick={() => beginAddingContribution(selectedRestaurant)}>
-                + 이 가게 정보 추가
-              </button>
             </section>
           )}
         </aside>

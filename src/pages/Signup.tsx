@@ -11,6 +11,7 @@ type SignupProps = {
 function Signup({ onRequireSignIn }: SignupProps) {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
+  const [nickname, setNickname] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [phoneNumber, setPhoneNumber] = useState('')
@@ -23,6 +24,16 @@ function Signup({ onRequireSignIn }: SignupProps) {
     event.preventDefault()
     setMessage('')
     setError('')
+
+    const normalizedNickname = nickname.trim()
+    if (normalizedNickname.length < 2 || normalizedNickname.length > 20) {
+      setError('닉네임은 2자 이상 20자 이하로 입력해 주세요.')
+      return
+    }
+    if (!/^[\p{L}\p{N}_ -]+$/u.test(normalizedNickname)) {
+      setError('닉네임은 한글, 영문, 숫자, 공백, 밑줄, 하이픈만 사용할 수 있어요.')
+      return
+    }
 
     if (password.length < 8) {
       setError('비밀번호는 8자 이상으로 입력해 주세요.')
@@ -56,6 +67,7 @@ function Signup({ onRequireSignIn }: SignupProps) {
         options: {
           emailRedirectTo: getAuthRedirectUrl(),
           data: {
+            nickname: normalizedNickname,
             phone_number: normalizedPhone,
             twitter_id: normalizedTwitterId || null,
           },
@@ -67,7 +79,7 @@ function Signup({ onRequireSignIn }: SignupProps) {
       } else if (data.session) {
         navigate('/', { replace: true })
       } else {
-        setMessage('인증 메일을 보냈어요. 받은편지함에서 이메일 인증을 완료해 주세요. 입력한 휴대폰 번호와 X 아이디는 다른 이용자에게 공개되지 않아요.')
+        setMessage('인증 메일을 보냈어요. 받은편지함에서 이메일 인증을 완료해 주세요. 닉네임은 맛집 정보 작성자로 표시되며, 휴대폰 번호와 X 아이디는 공개되지 않아요.')
       }
     } catch {
       setError('회원가입을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.')
@@ -104,6 +116,21 @@ function Signup({ onRequireSignIn }: SignupProps) {
               placeholder="name@example.com"
             />
           </label>
+          <label className="record-modal-label" htmlFor="signup-nickname">
+            닉네임 <span className="signup-required-label">필수 · 공개 표시</span>
+            <input
+              id="signup-nickname"
+              type="text"
+              autoComplete="nickname"
+              minLength={2}
+              maxLength={20}
+              required
+              value={nickname}
+              onChange={(event) => setNickname(event.target.value)}
+              placeholder="예: 마로"
+            />
+          </label>
+          <p className="signup-field-note">맛집 지도에 작성한 정보의 작성자로 표시돼요. 전화번호와 X 아이디는 공개되지 않아요.</p>
           <label className="record-modal-label" htmlFor="signup-password">
             비밀번호
             <input

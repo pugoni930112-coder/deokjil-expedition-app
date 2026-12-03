@@ -186,6 +186,7 @@ function App() {
                 <RestaurantMapErrorBoundary>
                   <RestaurantMap
                     userId={session?.user.id}
+                    userNickname={typeof session?.user.user_metadata?.nickname === 'string' ? session.user.user_metadata.nickname : ''}
                     onRequireSignIn={() => setIsAuthModalOpen(true)}
                   />
                 </RestaurantMapErrorBoundary>
