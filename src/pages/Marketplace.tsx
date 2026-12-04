@@ -31,6 +31,7 @@ type MarketplacePost = {
   description?: string
   status: 'open' | 'reserved' | 'completed'
   created_at: string
+  is_owner?: boolean
 }
 
 type MarketplaceProps = {
@@ -68,6 +69,9 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
   const [error, setError] = useState('')
   const [form, setForm] = useState(emptyForm)
   const [selectedMedia, setSelectedMedia] = useState<SelectedMarketplaceMedia[]>([])
+  const [retainedMedia, setRetainedMedia] = useState<MarketplaceMedia[]>([])
+  const [originalMedia, setOriginalMedia] = useState<MarketplaceMedia[]>([])
+  const [editingPostId, setEditingPostId] = useState<string | null>(null)
   const [selectedPost, setSelectedPost] = useState<MarketplacePost | null>(null)
   const [isLoadingPostDetails, setIsLoadingPostDetails] = useState(false)
   const [postDetailsError, setPostDetailsError] = useState('')
@@ -116,6 +120,14 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     previewUrls.current.clear()
   }, [])
 
+  const clearSelectedMedia = () => {
+    selectedMedia.forEach((item) => {
+      URL.revokeObjectURL(item.previewUrl)
+      previewUrls.current.delete(item.previewUrl)
+    })
+    setSelectedMedia([])
+  }
+
   const handleMediaSelection = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files || [])
     event.target.value = ''
@@ -128,7 +140,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
       setError('JPG, PNG, WEBP, GIF, AVIF, MP4, WEBM, MOV 파일을 올려 주세요. 파일당 최대 25MB예요.')
       return
     }
-    if (selectedMedia.length + files.length > MAX_MARKETPLACE_MEDIA_COUNT) {
+    if (retainedMedia.length + selectedMedia.length + files.length > MAX_MARKETPLACE_MEDIA_COUNT) {
       setError(`사진과 영상은 합쳐서 최대 ${MAX_MARKETPLACE_MEDIA_COUNT}개까지 첨부할 수 있어요.`)
       return
     }
@@ -165,7 +177,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     const response = userId
       ? await client
           .from('fan_marketplace_posts_member_details')
-          .select('id, listing_type, artist_name, item_name, desired_item, item_condition, price_krw, shipping_fee_krw, media, description, status, created_at')
+          .select('id, listing_type, artist_name, item_name, desired_item, item_condition, price_krw, shipping_fee_krw, media, description, status, created_at, is_owner')
           .eq('listing_type', listingType)
           .in('status', ['open', 'reserved'])
           .order('created_at', { ascending: false })
@@ -201,7 +213,52 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
       return
     }
     setError('')
+    setEditingPostId(null)
+    setRetainedMedia([])
+    setOriginalMedia([])
+    clearSelectedMedia()
+    setForm(emptyForm)
     setIsFormOpen(true)
+  }
+
+  const handleEditPost = (post: MarketplacePost) => {
+    if (!userId || !post.is_owner) return
+    const label = post.artist_name.replace(/^EXO\s*[·・]\s*/, '')
+    const direction: ExchangeDirection = isExchange
+      ? label.includes('도경수 → 도경수') ? 'do_to_do'
+        : label.startsWith('도경수 →') ? 'do_to_member' : 'member_to_do'
+      : 'member_to_do'
+    const otherMember = direction === 'do_to_member'
+      ? label.split('→').slice(1).join('→').trim()
+      : label.split('→')[0]?.trim() || ''
+    const memberValue = isExchange ? (direction === 'do_to_do' ? '수호' : otherMember) : '수호'
+    const member = EXO_MEMBERS.includes(memberValue as typeof EXO_MEMBERS[number]) ? memberValue : '그 외'
+
+    setForm({
+      ...emptyForm,
+      artistName: post.artist_name,
+      member,
+      otherMember: member === '그 외' ? memberValue : '',
+      exchangeDirection: direction,
+      itemName: post.item_name,
+      desiredItem: post.desired_item || '',
+      condition: post.item_condition || '상태 좋음',
+      price: post.price_krw == null ? '' : String(post.price_krw),
+      shippingMode: post.shipping_fee_krw === 0 ? 'free' : 'paid',
+      shippingFee: post.shipping_fee_krw == null || post.shipping_fee_krw === 0 ? '' : String(post.shipping_fee_krw),
+      description: post.description || '',
+    })
+    setEditingPostId(post.id)
+    setRetainedMedia(post.media || [])
+    setOriginalMedia(post.media || [])
+    clearSelectedMedia()
+    setError('')
+    setSelectedPost(null)
+    setIsFormOpen(true)
+  }
+
+  const removeRetainedMedia = (path: string) => {
+    setRetainedMedia((current) => current.filter((item) => item.path !== path))
   }
 
   const handleOpenPost = async (post: MarketplacePost) => {
@@ -216,7 +273,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
 
     const { data, error: detailError } = await getSupabaseClient()
       .from('fan_marketplace_posts_member_details')
-      .select('id, listing_type, artist_name, item_name, desired_item, item_condition, price_krw, shipping_fee_krw, media, description, status, created_at')
+      .select('id, listing_type, artist_name, item_name, desired_item, item_condition, price_krw, shipping_fee_krw, media, description, status, created_at, is_owner')
       .eq('id', post.id)
       .single()
 
@@ -274,6 +331,10 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
       setError('택배비를 원 단위로 입력해 주세요.')
       return
     }
+    if (isExchange && form.member === '그 외' && !memberName) {
+      setError('멤버 이름을 입력해 주세요.')
+      return
+    }
 
     setIsSaving(true)
     const client = getSupabaseClient()
@@ -296,29 +357,48 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
         uploadedMedia.push({ path, type: item.type })
       }
 
-      const { error: saveError } = await client
-        .from('fan_marketplace_posts')
-        .insert({
-          user_id: userId,
-          listing_type: listingType,
-          artist_name: isExchange
-            ? `EXO · ${form.exchangeDirection === 'member_to_do' ? `${memberName} → 도경수` : form.exchangeDirection === 'do_to_member' ? `도경수 → ${memberName}` : '도경수 → 도경수'}`
-            : form.artistName.trim() || 'EXO',
-          item_name: itemName,
-          desired_item: isExchange ? desiredItem : null,
-          item_condition: form.condition,
-          price_krw: isExchange ? null : price,
-          shipping_fee_krw: isExchange ? null : shippingFee,
-          media: uploadedMedia,
-          description: form.description.trim(),
-        })
-      if (saveError) throw saveError
+      const postValues = {
+        listing_type: listingType,
+        artist_name: isExchange
+          ? `EXO · ${form.exchangeDirection === 'member_to_do' ? `${memberName} → 도경수` : form.exchangeDirection === 'do_to_member' ? `도경수 → ${memberName}` : '도경수 → 도경수'}`
+          : form.artistName.trim() || 'EXO',
+        item_name: itemName,
+        desired_item: isExchange ? desiredItem : null,
+        item_condition: form.condition,
+        price_krw: isExchange ? null : price,
+        shipping_fee_krw: isExchange ? null : shippingFee,
+        media: [...retainedMedia, ...uploadedMedia],
+        description: form.description.trim(),
+      }
+      if (editingPostId) {
+        const { data: updatedPost, error: saveError } = await client
+          .from('fan_marketplace_posts')
+          .update(postValues)
+          .eq('id', editingPostId)
+          .select('id')
+          .maybeSingle()
+        if (saveError) throw saveError
+        if (!updatedPost) throw new Error('수정 권한이 없거나 게시글을 찾을 수 없어요.')
+        const retainedPaths = new Set(retainedMedia.map((item) => item.path))
+        const removedPaths = originalMedia.filter((item) => !retainedPaths.has(item.path)).map((item) => item.path)
+        if (removedPaths.length > 0) {
+          await client.storage.from(MARKETPLACE_MEDIA_BUCKET).remove(removedPaths)
+        }
+      } else {
+        const { error: saveError } = await client
+          .from('fan_marketplace_posts')
+          .insert({ user_id: userId, ...postValues })
+        if (saveError) throw saveError
+      }
 
       selectedMedia.forEach((item) => {
         URL.revokeObjectURL(item.previewUrl)
         previewUrls.current.delete(item.previewUrl)
       })
       setSelectedMedia([])
+      setRetainedMedia([])
+      setOriginalMedia([])
+      setEditingPostId(null)
       setForm(emptyForm)
       setIsFormOpen(false)
       await loadPosts()
@@ -501,6 +581,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
               <button className="record-modal-close" type="button" onClick={() => { setSelectedPost(null); setIsLoadingPostDetails(false) }} aria-label="상세 창 닫기">×</button>
             </div>
             <span className="marketplace-artist">{selectedPost.artist_name}</span>
+            {selectedPost.is_owner && <div className="marketplace-owner-actions"><button type="button" onClick={() => handleEditPost(selectedPost)}>내 글 수정</button></div>}
             {isLoadingPostDetails && <p className="marketplace-detail-loading">상품 정보를 불러오는 중이에요…</p>}
             {postDetailsError && <p className="marketplace-detail-error" role="alert">{postDetailsError}</p>}
             {selectedPost.media && selectedPost.media.length > 0 && (
@@ -566,7 +647,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
             <div className="record-modal-header">
               <div>
                 <span className="section-label">FAN MARKET</span>
-                <h2 id="marketplace-modal-title">{isExchange ? '포카 교환 글쓰기' : '굿즈 판매 글쓰기'}</h2>
+                <h2 id="marketplace-modal-title">{editingPostId ? '게시글 수정' : isExchange ? '포카 교환 글쓰기' : '굿즈 판매 글쓰기'}</h2>
               </div>
               <button className="record-modal-close" type="button" onClick={() => setIsFormOpen(false)} aria-label="글쓰기 창 닫기">×</button>
             </div>
@@ -634,13 +715,23 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                       type="file"
                       accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime"
                       multiple
-                      disabled={isSaving || selectedMedia.length >= MAX_MARKETPLACE_MEDIA_COUNT}
+                      disabled={isSaving || retainedMedia.length + selectedMedia.length >= MAX_MARKETPLACE_MEDIA_COUNT}
                       onChange={handleMediaSelection}
                     />
                   </label>
                   <p className="marketplace-form-hint">사진과 영상 합쳐 최대 5개, 파일당 25MB까지 첨부할 수 있어요. {isExchange ? '실물 상태를 잘 보여주는 사진을 올려주세요.' : '등록하면 상품 페이지에서 공개됩니다.'}</p>
-                  {selectedMedia.length > 0 && (
+                  {(retainedMedia.length > 0 || selectedMedia.length > 0) && (
                     <div className="marketplace-media-previews">
+                      {retainedMedia.map((item) => {
+                        const { data } = getSupabaseClient().storage.from(MARKETPLACE_MEDIA_BUCKET).getPublicUrl(item.path)
+                        return (
+                          <div className="marketplace-media-preview" key={`saved-${item.path}`}>
+                            {item.type === 'video' ? <video src={data.publicUrl} controls preload="metadata" aria-label="기존 첨부 영상" /> : <img src={data.publicUrl} alt="기존 첨부 사진" />}
+                            <button type="button" disabled={isSaving} onClick={() => removeRetainedMedia(item.path)} aria-label="기존 첨부 삭제">×</button>
+                            <span>기존 {item.type === 'video' ? '영상' : '사진'}</span>
+                          </div>
+                        )
+                      })}
                       {selectedMedia.map((item, index) => (
                         <div className="marketplace-media-preview" key={item.previewUrl}>
                           {item.type === 'video' ? (
@@ -703,7 +794,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
               {error && <p className="marketplace-error" role="alert">{error}</p>}
               <div className="record-modal-actions">
                 <button className="record-cancel-button" type="button" disabled={isSaving} onClick={() => setIsFormOpen(false)}>취소</button>
-                <button className="record-save-button" type="submit" disabled={isSaving}>{isSaving ? '등록 중…' : '게시글 등록'}</button>
+                <button className="record-save-button" type="submit" disabled={isSaving}>{isSaving ? (editingPostId ? '수정 중…' : '등록 중…') : editingPostId ? '수정 완료' : '게시글 등록'}</button>
               </div>
             </form>
           </section>

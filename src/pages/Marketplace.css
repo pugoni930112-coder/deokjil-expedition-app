@@ -404,6 +404,28 @@
   color: #bdbdbd;
 }
 
+.marketplace-owner-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: 12px 0 4px;
+}
+
+.marketplace-owner-actions button {
+  padding: 8px 13px;
+  border: 1px solid #c7b77e;
+  border-radius: 7px;
+  color: #e4d39c;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.marketplace-owner-actions button:hover {
+  color: #151515;
+  background: #e8d7ae;
+}
+
 .marketplace-detail-error {
   color: #ffb4b4;
 }
