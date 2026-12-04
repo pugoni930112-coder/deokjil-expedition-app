@@ -14,6 +14,8 @@ type RecordItem = {
   image?: string
   mediaType?: 'image' | 'video'
   author_nickname?: string
+  imagePath?: string | null
+  isOwner?: boolean
   likeCount?: number
   commentCount?: number
   id?: string
@@ -29,6 +31,7 @@ type DatabaseRecord = {
   review: string
   image_path: string | null
   author_nickname: string
+  is_owner?: boolean
 }
 
 type RecordsProps = {
@@ -86,6 +89,10 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
   const [records, setRecords] = useState<RecordItem[]>([])
   const [isLoadingRecords, setIsLoadingRecords] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
+  const [isDeletingRecord, setIsDeletingRecord] = useState(false)
+  const [editingRecordId, setEditingRecordId] = useState<string | null>(null)
+  const [existingImagePath, setExistingImagePath] = useState<string | null>(null)
+  const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null)
   const [saveError, setSaveError] = useState('')
 
   const [title, setTitle] = useState('')
@@ -141,7 +148,7 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
       const supabase = getSupabaseClient()
       const { data, error } = await supabase
         .from('expedition_records_public')
-        .select('id, category, title, subtitle, event_date, place, review, image_path, author_nickname')
+        .select('id, category, title, subtitle, event_date, place, review, image_path, author_nickname, is_owner')
         .order('event_date', { ascending: false })
         .order('created_at', { ascending: false })
 
@@ -183,6 +190,8 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
           review: record.review,
           icon: record.category === '무대인사' ? '✧' : record.category.startsWith('기타') ? '♡' : '✦',
           image,
+          imagePath: record.image_path,
+          isOwner: record.is_owner,
           mediaType: record.image_path && isVideoPath(record.image_path) ? 'video' as const : 'image' as const,
           author_nickname: record.author_nickname,
           likeCount: engagementByRecord.get(record.id)?.like_count || 0,
@@ -319,24 +328,32 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
         if (uploadError) throw uploadError
       }
 
-      const { data, error } = await supabase
-        .from('expedition_records')
-        .insert({
-          user_id: userId,
-          category,
-          title: title.trim(),
-          subtitle: 'OUR FAN JOURNEY',
-          event_date: date,
-          place: place.trim(),
-          review: review.trim(),
-          image_path: uploadedMediaPath,
-        })
-        .select('id, category, title, subtitle, event_date, place, review, image_path, author_nickname')
-        .single()
+      const recordValues = {
+        category,
+        title: title.trim(),
+        subtitle: 'OUR FAN JOURNEY',
+        event_date: date,
+        place: place.trim(),
+        review: review.trim(),
+        image_path: uploadedMediaPath || existingImagePath,
+      }
+      const columns = 'id, category, title, subtitle, event_date, place, review, image_path, author_nickname'
+      let data: DatabaseRecord | null = null
+      if (editingRecordId) {
+        const response = await supabase.from('expedition_records').update(recordValues).eq('id', editingRecordId).select(columns).maybeSingle()
+        if (response.error) throw response.error
+        if (!response.data) throw new Error('수정 권한이 없거나 기록을 찾을 수 없어요.')
+        data = response.data as DatabaseRecord
+        if (existingImagePath && existingImagePath !== data.image_path) {
+          await supabase.storage.from('expedition-record-photos').remove([existingImagePath])
+        }
+      } else {
+        const response = await supabase.from('expedition_records').insert({ user_id: userId, ...recordValues }).select(columns).single()
+        if (response.error) throw response.error
+        data = response.data as DatabaseRecord
+      }
 
-      if (error) throw error
-
-      let savedImage: string | undefined = selectedMedia?.previewUrl
+      let savedImage: string | undefined = selectedMedia?.previewUrl || existingImageUrl || undefined
       if (data.image_path) {
         const { data: signedImage } = await supabase.storage
           .from('expedition-record-photos')
@@ -354,14 +371,20 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
         review: data.review,
         icon: data.category === '무대인사' ? '✧' : data.category.startsWith('기타') ? '♡' : '✦',
         image: savedImage,
+        imagePath: data.image_path,
+        isOwner: true,
         mediaType: selectedMedia?.type || (data.image_path && isVideoPath(data.image_path) ? 'video' : 'image'),
         author_nickname: data.author_nickname || userNickname || '팬',
         likeCount: 0,
         commentCount: 0,
       }
 
-      setRecords((previous) => [newRecord, ...previous])
-      setCurrentPage(1)
+      setRecords((previous) => editingRecordId
+        ? previous.map((record) => record.id === editingRecordId
+          ? { ...record, ...newRecord, likeCount: record.likeCount, commentCount: record.commentCount }
+          : record)
+        : [newRecord, ...previous])
+      if (!editingRecordId) setCurrentPage(1)
       setTitle('')
       setCategory('도경수 콘서트')
       setDate('')
@@ -370,8 +393,11 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
       previewUrlRef.current = null
       setSelectedMedia(null)
+      setEditingRecordId(null)
+      setExistingImagePath(null)
+      setExistingImageUrl(null)
       setIsFormOpen(false)
-      alert('원정 기록이 Supabase에 저장되었어요!')
+      setSelectedRecord(null)
     } catch (error) {
       if (uploadedMediaPath) {
         await supabase.storage.from('expedition-record-photos').remove([uploadedMediaPath])
@@ -380,6 +406,64 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
     } finally {
       setIsSaving(false)
     }
+  }
+
+  const handleEditRecord = (record: RecordItem) => {
+    if (!record.id || !record.isOwner) return
+    setEditingRecordId(record.id)
+    setTitle(record.title)
+    setCategory(record.category)
+    setDate(record.date.replaceAll('.', '-'))
+    setPlace(record.place)
+    setReview(record.review)
+    setExistingImagePath(record.imagePath || null)
+    setExistingImageUrl(record.image || null)
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+    previewUrlRef.current = null
+    setSelectedMedia(null)
+    setSelectedRecord(null)
+    setSaveError('')
+    setIsFormOpen(true)
+  }
+
+  const handleDeleteRecord = async (record: RecordItem) => {
+    if (!record.id || !record.isOwner || !userId || !window.confirm('이 원정 기록을 삭제할까요? 좋아요와 댓글도 함께 삭제돼요.')) return
+    setIsDeletingRecord(true)
+    setDetailError('')
+    const client = getSupabaseClient()
+    const { data, error } = await client.from('expedition_records').delete().eq('id', record.id).select('id').maybeSingle()
+    if (error || !data) {
+      setDetailError('원정 기록을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      setIsDeletingRecord(false)
+      return
+    }
+    if (record.imagePath) await client.storage.from('expedition-record-photos').remove([record.imagePath])
+    setRecords((current) => current.filter((item) => item.id !== record.id))
+    setSelectedRecord(null)
+    setIsDeletingRecord(false)
+  }
+
+  const handleRecordFormToggle = () => {
+    if (isFormOpen) {
+      setIsFormOpen(false)
+      setEditingRecordId(null)
+      setExistingImagePath(null)
+      setExistingImageUrl(null)
+      return
+    }
+    if (!userId) {
+      onRequireSignIn()
+      return
+    }
+    setEditingRecordId(null)
+    setExistingImagePath(null)
+    setExistingImageUrl(null)
+    setTitle('')
+    setCategory('도경수 콘서트')
+    setDate('')
+    setPlace('')
+    setReview('')
+    setIsFormOpen(true)
   }
 
   return (
@@ -423,7 +507,7 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
   className="record-add-button"
   type="button"
   aria-expanded={isFormOpen}
-  onClick={() => setIsFormOpen((open) => !open)}
+  onClick={handleRecordFormToggle}
 >
   {isFormOpen ? '작성 닫기' : '+ 기록 추가하기'}
 </button>
@@ -434,7 +518,7 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
             <header className="record-inline-header">
               <div>
                 <span className="section-label">NEW EXPEDITION</span>
-                <h2 id="record-inline-title">새로운 원정 기록</h2>
+                <h2 id="record-inline-title">{editingRecordId ? '원정 기록 수정' : '새로운 원정 기록'}</h2>
                 <p>작성자 닉네임과 기록, 사진·영상은 다른 팬에게 공개되며 좋아요와 댓글을 받을 수 있어요. 연락처나 주소 등 개인정보는 적지 마세요.</p>
               </div>
               <button type="button" className="record-inline-close" disabled={isSaving} onClick={() => setIsFormOpen(false)} aria-label="기록 작성 닫기">×</button>
@@ -456,11 +540,16 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
                     ) : (
                       <img src={selectedMedia.previewUrl} alt="선택한 원정 기록 사진" className="record-photo-preview" />
                     )
+                  ) : existingImageUrl ? (
+                    existingImageUrl && existingImagePath && isVideoPath(existingImagePath)
+                      ? <video src={existingImageUrl} controls playsInline className="record-photo-preview" aria-label="기존 원정 기록 동영상" />
+                      : <img src={existingImageUrl} alt="기존 원정 기록 사진" className="record-photo-preview" />
                   ) : (
                     <><span>＋</span><p>사진 또는 동영상 첨부하기</p><small>클릭해서 파일을 선택해 주세요.</small></>
                   )}
                 </label>
                 <p className="record-media-hint">사진 또는 동영상을 첨부할 수 있어요. 동영상 길이는 최대 1분으로 제한됩니다.</p>
+                {existingImagePath && <button type="button" className="record-photo-change" disabled={isSaving} onClick={() => { setExistingImagePath(null); setExistingImageUrl(null) }}>기존 첨부 삭제</button>}
                 {selectedMedia && (
                   <button type="button" className="record-photo-change" onClick={() => {
                     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
@@ -502,8 +591,8 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
 
             {saveError && <p className="record-save-error">{saveError}</p>}
             <div className="record-modal-actions">
-              <button type="button" className="record-cancel-button" disabled={isSaving} onClick={() => setIsFormOpen(false)}>취소</button>
-              <button type="button" className="record-save-button" disabled={isSaving} onClick={handleSave}>{isSaving ? '저장 중…' : '기록 저장하기'}</button>
+              <button type="button" className="record-cancel-button" disabled={isSaving} onClick={() => { setIsFormOpen(false); setEditingRecordId(null); setExistingImagePath(null); setExistingImageUrl(null) }}>취소</button>
+              <button type="button" className="record-save-button" disabled={isSaving} onClick={handleSave}>{isSaving ? '저장 중…' : editingRecordId ? '수정 완료' : '기록 저장하기'}</button>
             </div>
           </section>
         )}
@@ -521,7 +610,7 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
             <span aria-hidden="true">✦</span>
             <h2>{selectedCategory === '전체' ? '아직 원정 기록이 없어요' : '이 분류의 기록이 없어요'}</h2>
             <p>첫 기록을 남기고 팬들과 추억을 나눠보세요.</p>
-            <button type="button" className="record-add-button" onClick={() => setIsFormOpen(true)}>+ 첫 기록 남기기</button>
+            <button type="button" className="record-add-button" onClick={handleRecordFormToggle}>+ 첫 기록 남기기</button>
           </div>
         ) : (
         <div className="records-grid">
@@ -592,6 +681,7 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
               <button type="button" className="record-modal-close" aria-label="기록 닫기" onClick={() => setSelectedRecord(null)}>×</button>
             </header>
             <p className="record-detail-author">{selectedRecord.author_nickname || '팬'} · {selectedRecord.date} · {selectedRecord.place}</p>
+            {selectedRecord.isOwner && <div className="record-owner-actions"><button type="button" onClick={() => handleEditRecord(selectedRecord)}>내 기록 수정</button><button className="record-owner-delete" type="button" disabled={isDeletingRecord} onClick={() => void handleDeleteRecord(selectedRecord)}>{isDeletingRecord ? '삭제 중…' : '내 기록 삭제'}</button></div>}
             {selectedRecord.image && (selectedRecord.mediaType === 'video'
               ? <video className="record-detail-media" src={selectedRecord.image} controls playsInline preload="metadata" />
               : <img className="record-detail-media" src={selectedRecord.image} alt={selectedRecord.title} />)}

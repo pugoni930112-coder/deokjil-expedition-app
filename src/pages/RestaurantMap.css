@@ -484,6 +484,15 @@
   color: #818991;
 }
 
+.restaurant-owner-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; margin: 7px 0; }
+.restaurant-owner-actions button { padding: 5px 8px; border: 1px solid #756743; border-radius: 5px; color: #e4d39c; background: transparent; font: inherit; font-size: 10px; cursor: pointer; }
+.restaurant-owner-actions button:hover { color: #171717; background: #e8d7ae; }
+.restaurant-owner-actions .restaurant-owner-delete { border-color: #704747; color: #e7aaaa; }
+.restaurant-owner-actions .restaurant-owner-delete:hover { color: #180e0e; background: #e5aaaa; }
+.restaurant-retained-media { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; font-size: 11px; }
+.restaurant-retained-media a { overflow: hidden; color: #d6c48c; text-overflow: ellipsis; white-space: nowrap; }
+.restaurant-retained-media button { flex: 0 0 auto; padding: 4px 7px; border: 1px solid #555d65; border-radius: 4px; color: #ddd; background: transparent; cursor: pointer; }
+
 .restaurant-history-empty {
   margin: 5px 0;
   color: #969da5;

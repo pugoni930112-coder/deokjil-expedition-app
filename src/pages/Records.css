@@ -552,6 +552,11 @@
 .record-detail-modal { width: min(720px, 100%); max-height: 90vh; overflow-y: auto; }
 .record-detail-modal .record-modal-header h2 { margin-bottom: 7px; }
 .record-detail-author { margin: 3px 0 18px; color: #a7a7b5; font-size: 12px; }
+.record-owner-actions { display: flex; justify-content: flex-end; gap: 8px; margin: -8px 0 15px; }
+.record-owner-actions button { padding: 8px 12px; border: 1px solid #c7b77e; border-radius: 7px; color: #e4d39c; background: transparent; font: inherit; font-size: 12px; cursor: pointer; }
+.record-owner-actions button:hover { color: #151515; background: #e8d7ae; }
+.record-owner-actions .record-owner-delete { border-color: #704747; color: #e7aaaa; }
+.record-owner-actions .record-owner-delete:hover { color: #180e0e; background: #e5aaaa; }
 .record-detail-media { display: block; width: 100%; max-height: 55vh; margin: 0 auto 18px; border-radius: 8px; background: #0b0c11; object-fit: contain; }
 .record-detail-review { margin: 16px 0; color: #e2e2ea; font-size: 14px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
 .record-detail-like { padding: 8px 0; border: 0; color: #d8d8e0; background: transparent; font: inherit; font-size: 13px; cursor: pointer; }

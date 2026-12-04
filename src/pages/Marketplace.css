@@ -407,6 +407,7 @@
 .marketplace-owner-actions {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   margin: 12px 0 4px;
 }
 
@@ -424,6 +425,17 @@
 .marketplace-owner-actions button:hover {
   color: #151515;
   background: #e8d7ae;
+}
+
+.marketplace-owner-actions .marketplace-owner-delete {
+  border-color: #704747;
+  color: #e7aaaa;
+}
+
+.marketplace-owner-actions .marketplace-owner-delete:hover {
+  border-color: #e5aaaa;
+  color: #180e0e;
+  background: #e5aaaa;
 }
 
 .marketplace-detail-error {

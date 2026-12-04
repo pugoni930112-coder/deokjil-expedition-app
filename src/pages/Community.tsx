@@ -15,6 +15,7 @@ type CommunityPost = {
   author_nickname: string
   created_at: string
   attachments?: CommunityAttachment[] | null
+  is_owner?: boolean
 }
 
 type CommunityProps = {
@@ -44,6 +45,10 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
   const [detailAttachments, setDetailAttachments] = useState<CommunityAttachment[]>([])
   const [previewImage, setPreviewImage] = useState<{ url: string; name: string } | null>(null)
   const [selectedFiles, setSelectedFiles] = useState<SelectedAttachment[]>([])
+  const [retainedAttachments, setRetainedAttachments] = useState<CommunityAttachment[]>([])
+  const [originalAttachments, setOriginalAttachments] = useState<CommunityAttachment[]>([])
+  const [editingPostId, setEditingPostId] = useState<string | null>(null)
+  const [isDeletingPost, setIsDeletingPost] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const previewUrls = useRef(new Set<string>())
@@ -73,7 +78,7 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
     setIsLoading(true)
     const { data, error: loadError } = await getSupabaseClient()
       .from('fan_community_posts_public')
-      .select('id, category, title, content, author_nickname, created_at, attachments')
+      .select('id, category, title, content, author_nickname, created_at, attachments, is_owner')
       .order('created_at', { ascending: false })
       .limit(100)
 
@@ -121,6 +126,9 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
     setTitle('')
     setContent('')
     setCategory(activeCategory === '전체' ? '정보' : activeCategory)
+    setEditingPostId(null)
+    setRetainedAttachments([])
+    setOriginalAttachments([])
     setError('')
     setNotice('')
     clearSelectedFiles()
@@ -137,7 +145,7 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
       setError('JPG, PNG, WEBP, GIF, AVIF, MP4, WEBM, MOV, PDF 파일을 올려 주세요. 파일당 최대 25MB예요.')
       return
     }
-    if (selectedFiles.length + files.length > MAX_ATTACHMENT_COUNT) {
+    if (retainedAttachments.length + selectedFiles.length + files.length > MAX_ATTACHMENT_COUNT) {
       setError(`첨부파일은 최대 ${MAX_ATTACHMENT_COUNT}개까지 올릴 수 있어요.`)
       return
     }
@@ -184,7 +192,7 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
 
     setIsSaving(true)
     const client = getSupabaseClient()
-    const postId = crypto.randomUUID()
+    const postId = editingPostId || crypto.randomUUID()
     const uploadedPaths: string[] = []
     let saveMessage = ''
     const attachments: CommunityAttachment[] = []
@@ -205,14 +213,23 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
       attachments.push({ path, name: safeName, mime: item.file.type, kind: item.kind })
     }
 
-    if (!saveMessage) {
+    const savedAttachments = [
+      ...retainedAttachments.map(({ path, name, mime, kind }) => ({ path, name, mime, kind })),
+      ...attachments,
+    ]
+    if (!saveMessage && editingPostId) {
+      const { data, error: saveError } = await client.from('fan_community_posts')
+        .update({ category, title: normalizedTitle, content: normalizedContent, attachments: savedAttachments })
+        .eq('id', editingPostId).select('id').maybeSingle()
+      if (saveError || !data) saveMessage = `글을 수정하지 못했어요${saveError ? `: ${saveError.message}` : '.'}`
+      else {
+        const kept = new Set(retainedAttachments.map((item) => item.path))
+        const removed = originalAttachments.filter((item) => !kept.has(item.path)).map((item) => item.path)
+        if (removed.length) await client.storage.from(ATTACHMENT_BUCKET).remove(removed)
+      }
+    } else if (!saveMessage) {
       const { error: saveError } = await client.from('fan_community_posts').insert({
-        id: postId,
-        user_id: userId,
-        category,
-        title: normalizedTitle,
-        content: normalizedContent,
-        attachments,
+        id: postId, user_id: userId, category, title: normalizedTitle, content: normalizedContent, attachments: savedAttachments,
       })
       if (saveError) saveMessage = `글을 등록하지 못했어요: ${saveError.message}`
     }
@@ -224,11 +241,49 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
       setError(saveMessage)
     } else {
       clearSelectedFiles()
+      setRetainedAttachments([])
+      setOriginalAttachments([])
+      setEditingPostId(null)
       setIsComposerOpen(false)
-      setNotice('글을 등록했어요.')
+      setNotice(editingPostId ? '게시글을 수정했어요.' : '글을 등록했어요.')
       await loadPosts()
     }
     setIsSaving(false)
+  }
+
+  const handleEditPost = (post: CommunityPost) => {
+    if (!post.is_owner) return
+    const attachments = detailAttachments.length ? detailAttachments : post.attachments || []
+    setEditingPostId(post.id)
+    setTitle(post.title)
+    setContent(post.content)
+    setCategory(post.category)
+    setRetainedAttachments(attachments)
+    setOriginalAttachments(post.attachments || [])
+    clearSelectedFiles()
+    setSelectedPost(null)
+    setIsComposerOpen(true)
+    setError('')
+    setNotice('')
+  }
+
+  const handleDeletePost = async (post: CommunityPost) => {
+    if (!userId || !post.is_owner || !window.confirm('이 게시글을 삭제할까요? 첨부파일도 함께 삭제돼요.')) return
+    setIsDeletingPost(true)
+    const client = getSupabaseClient()
+    const { data, error: deleteError } = await client.from('fan_community_posts')
+      .delete().eq('id', post.id).select('id').maybeSingle()
+    if (deleteError || !data) {
+      setError('게시글을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      setIsDeletingPost(false)
+      return
+    }
+    const paths = (post.attachments || []).map((item) => item.path)
+    if (paths.length) await client.storage.from(ATTACHMENT_BUCKET).remove(paths)
+    setPosts((current) => current.filter((item) => item.id !== post.id))
+    setSelectedPost(null)
+    setNotice('게시글을 삭제했어요.')
+    setIsDeletingPost(false)
   }
 
   const openPost = async (post: CommunityPost) => {
@@ -267,7 +322,7 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
       {isComposerOpen && (
         <section className="community-composer-inline" aria-labelledby="community-composer-title">
           <div className="community-inline-heading">
-            <div><span className="section-label">FAN COMMUNITY</span><h2 id="community-composer-title">새 게시글</h2></div>
+            <div><span className="section-label">FAN COMMUNITY</span><h2 id="community-composer-title">{editingPostId ? '게시글 수정' : '새 게시글'}</h2></div>
             <button className="community-text-button" type="button" disabled={isSaving} onClick={() => setIsComposerOpen(false)}>작성 취소</button>
           </div>
           <form onSubmit={handleSubmit}>
@@ -287,8 +342,17 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
               <label className="community-attach-button">파일 선택<input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,application/pdf" onChange={handleFileSelection} /></label>
             </div>
             <p className="community-attachment-disclosure">첨부파일은 게시글과 함께 누구나 볼 수 있어요.</p>
-            {selectedFiles.length > 0 && (
+            {(retainedAttachments.length > 0 || selectedFiles.length > 0) && (
               <div className="community-attachment-grid community-attachment-grid-edit">
+                {retainedAttachments.map((item) => (
+                  <div className="community-attachment-tile" key={`saved-${item.path}`}>
+                    {item.kind === 'image' && item.url ? <img src={item.url} alt={item.name} />
+                      : item.kind === 'video' && item.url ? <video src={item.url} muted playsInline />
+                        : <div className="community-file-icon">{item.kind === 'file' ? 'PDF' : '미리보기 없음'}</div>}
+                    <span title={item.name}>{item.name}</span>
+                    <button type="button" aria-label={`${item.name} 첨부 삭제`} disabled={isSaving} onClick={() => setRetainedAttachments((current) => current.filter((file) => file.path !== item.path))}>×</button>
+                  </div>
+                ))}
                 {selectedFiles.map((item, index) => (
                   <div className="community-attachment-tile" key={`${item.file.name}-${index}`}>
                     {item.kind === 'image' && item.previewUrl ? <img src={item.previewUrl} alt={item.file.name} />
@@ -306,7 +370,7 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
             </div>
             <div className="community-inline-actions">
               <button className="community-cancel-button" type="button" disabled={isSaving} onClick={() => setIsComposerOpen(false)}>취소</button>
-              <button className="community-submit-button" type="submit" disabled={isSaving}>{isSaving ? '등록 중…' : '게시글 등록'}</button>
+              <button className="community-submit-button" type="submit" disabled={isSaving}>{isSaving ? (editingPostId ? '수정 중…' : '등록 중…') : editingPostId ? '수정 완료' : '게시글 등록'}</button>
             </div>
           </form>
         </section>
@@ -328,6 +392,7 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
             <button className="community-back-button" type="button" onClick={() => setSelectedPost(null)}>← 목록으로</button>
             <div className="community-detail-title-row"><span className="community-post-category">{selectedPost.category}</span><h2>{selectedPost.title}</h2></div>
             <div className="community-detail-meta"><strong>{selectedPost.author_nickname}</strong><time dateTime={selectedPost.created_at}>{new Date(selectedPost.created_at).toLocaleString('ko-KR')}</time></div>
+            {selectedPost.is_owner && <div className="community-owner-actions"><button type="button" onClick={() => handleEditPost(selectedPost)}>내 글 수정</button><button className="community-owner-delete" type="button" disabled={isDeletingPost} onClick={() => void handleDeletePost(selectedPost)}>{isDeletingPost ? '삭제 중…' : '내 글 삭제'}</button></div>}
             <p className="community-detail-content">{selectedPost.content}</p>
             {(selectedPost.attachments || []).length > 0 && (
               <div className="community-detail-attachments">

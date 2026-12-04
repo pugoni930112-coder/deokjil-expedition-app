@@ -74,6 +74,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
   const [editingPostId, setEditingPostId] = useState<string | null>(null)
   const [selectedPost, setSelectedPost] = useState<MarketplacePost | null>(null)
   const [isLoadingPostDetails, setIsLoadingPostDetails] = useState(false)
+  const [isDeletingPost, setIsDeletingPost] = useState(false)
   const [postDetailsError, setPostDetailsError] = useState('')
   const [purchaseNotice, setPurchaseNotice] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
@@ -255,6 +256,29 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     setError('')
     setSelectedPost(null)
     setIsFormOpen(true)
+  }
+
+  const handleDeletePost = async (post: MarketplacePost) => {
+    if (!userId || !post.is_owner || !window.confirm('이 게시글을 삭제할까요? 삭제하면 되돌릴 수 없어요.')) return
+    setIsDeletingPost(true)
+    setPostDetailsError('')
+    const client = getSupabaseClient()
+    const { data, error: deleteError } = await client
+      .from('fan_marketplace_posts')
+      .delete()
+      .eq('id', post.id)
+      .select('id')
+      .maybeSingle()
+    if (deleteError || !data) {
+      setPostDetailsError('게시글을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      setIsDeletingPost(false)
+      return
+    }
+    const paths = (post.media || []).map((item) => item.path)
+    if (paths.length) await client.storage.from(MARKETPLACE_MEDIA_BUCKET).remove(paths)
+    setPosts((current) => current.filter((item) => item.id !== post.id))
+    setSelectedPost(null)
+    setIsDeletingPost(false)
   }
 
   const removeRetainedMedia = (path: string) => {
@@ -581,7 +605,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
               <button className="record-modal-close" type="button" onClick={() => { setSelectedPost(null); setIsLoadingPostDetails(false) }} aria-label="상세 창 닫기">×</button>
             </div>
             <span className="marketplace-artist">{selectedPost.artist_name}</span>
-            {selectedPost.is_owner && <div className="marketplace-owner-actions"><button type="button" onClick={() => handleEditPost(selectedPost)}>내 글 수정</button></div>}
+            {selectedPost.is_owner && <div className="marketplace-owner-actions"><button type="button" disabled={isDeletingPost} onClick={() => handleEditPost(selectedPost)}>내 글 수정</button><button className="marketplace-owner-delete" type="button" disabled={isDeletingPost} onClick={() => void handleDeletePost(selectedPost)}>{isDeletingPost ? '삭제 중…' : '내 글 삭제'}</button></div>}
             {isLoadingPostDetails && <p className="marketplace-detail-loading">상품 정보를 불러오는 중이에요…</p>}
             {postDetailsError && <p className="marketplace-detail-error" role="alert">{postDetailsError}</p>}
             {selectedPost.media && selectedPost.media.length > 0 && (
