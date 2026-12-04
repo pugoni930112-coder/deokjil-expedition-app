@@ -78,7 +78,7 @@ function evidenceStoragePath(url: string) {
   try { return decodeURIComponent(url.slice(markerIndex + marker.length)) } catch { return null }
 }
 
-function ContributionHistory({ items, emptyText }: { items: RestaurantContribution[]; emptyText: string }) {
+function ContributionHistory({ items, emptyText, onImageClick }: { items: RestaurantContribution[]; emptyText: string; onImageClick: (media: EvidenceMedia) => void }) {
   const safeItems = Array.isArray(items) ? items : []
   if (safeItems.length === 0) return <p className="restaurant-history-empty">{emptyText}</p>
 
@@ -98,9 +98,9 @@ function ContributionHistory({ items, emptyText }: { items: RestaurantContributi
               {media.map((file) => file.type.startsWith('video/') ? (
                 <video controls preload="metadata" key={file.url} src={file.url} aria-label={file.name} />
               ) : (
-                <a href={file.url} target="_blank" rel="noreferrer" key={file.url}>
+                <button className="restaurant-evidence-image-button" type="button" onClick={() => onImageClick(file)} key={file.url} aria-label={`${file.name || '맛집 근거'} 이미지 크게 보기`}>
                   <img src={file.url} alt={file.name || '맛집 근거 이미지'} loading="lazy" />
-                </a>
+                </button>
               ))}
             </div>
           )}
@@ -208,6 +208,7 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
   const [restaurants, setRestaurants] = useState<FanRestaurant[]>([])
   const [contributions, setContributions] = useState<RestaurantContribution[]>([])
   const [selectedRestaurant, setSelectedRestaurant] = useState<FanRestaurant | null>(null)
+  const [previewEvidence, setPreviewEvidence] = useState<{ url: string; name: string } | null>(null)
   const [existingRestaurant, setExistingRestaurant] = useState<FanRestaurant | null>(null)
   const [pickedLocation, setPickedLocation] = useState<PickedLocation | null>(null)
   const [isPickingLocation, setIsPickingLocation] = useState(false)
@@ -230,6 +231,15 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
   const [retainedEvidenceMedia, setRetainedEvidenceMedia] = useState<EvidenceMedia[]>([])
   const [originalEvidenceMedia, setOriginalEvidenceMedia] = useState<EvidenceMedia[]>([])
   const [allowNewPlace, setAllowNewPlace] = useState(false)
+
+  useEffect(() => {
+    if (!previewEvidence) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPreviewEvidence(null)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [previewEvidence])
 
   const loadRestaurants = useCallback(async () => {
     if (!isSupabaseConfigured()) {
@@ -902,6 +912,7 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
                   <ContributionHistory
                     items={contributions.filter((item) => item.restaurant_id === existingRestaurant.id)}
                     emptyText="아직 등록된 추가 정보가 없어요. 첫 정보를 남겨 주세요."
+                    onImageClick={(media) => setPreviewEvidence({ url: media.url, name: media.name || '맛집 근거 이미지' })}
                   />
                 </section>
               )}
@@ -965,6 +976,7 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
               <ContributionHistory
                 items={contributions.filter((item) => item.restaurant_id === selectedRestaurant.id)}
                 emptyText="아직 등록된 추가 정보가 없어요."
+                onImageClick={(media) => setPreviewEvidence({ url: media.url, name: media.name || '맛집 근거 이미지' })}
               />
             </section>
           )}
@@ -972,6 +984,14 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
       </div>
 
       <p className="restaurant-map-attribution">지도 데이터 제공: 브이월드 · 장소 정보는 팬 커뮤니티의 추천으로 등록됩니다.</p>
+
+      {previewEvidence && (
+        <div className="restaurant-evidence-lightbox" role="dialog" aria-modal="true" aria-label="맛집 근거 이미지 보기" onClick={() => setPreviewEvidence(null)}>
+          <button type="button" className="restaurant-evidence-lightbox-close" aria-label="이미지 닫기" onClick={() => setPreviewEvidence(null)}>×</button>
+          <img src={previewEvidence.url} alt={previewEvidence.name} onClick={(event) => event.stopPropagation()} />
+          <span>{previewEvidence.name}</span>
+        </div>
+      )}
     </section>
   )
 }

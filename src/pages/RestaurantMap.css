@@ -516,6 +516,60 @@
   object-fit: cover;
 }
 
+.restaurant-evidence-image-button {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.restaurant-evidence-lightbox {
+  position: fixed;
+  z-index: 4000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 64px 24px 46px;
+  background: rgba(0, 0, 0, .94);
+  cursor: zoom-out;
+}
+
+.restaurant-evidence-lightbox > img {
+  max-width: min(100%, 1200px);
+  max-height: calc(100vh - 130px);
+  object-fit: contain;
+}
+
+.restaurant-evidence-lightbox > span {
+  position: absolute;
+  bottom: 18px;
+  max-width: calc(100% - 40px);
+  overflow: hidden;
+  color: #bbb;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.restaurant-evidence-lightbox-close {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid #888;
+  border-radius: 50%;
+  color: white;
+  background: #181818;
+  font: inherit;
+  font-size: 32px;
+  line-height: 1;
+  cursor: pointer;
+}
+
 .restaurant-file-label input[type='file'] {
   padding: 9px;
   font-size: 12px;
@@ -765,4 +819,7 @@
   .restaurant-map-attribution {
     text-align: left;
   }
+
+  .restaurant-evidence-lightbox { padding-right: 12px; padding-left: 12px; }
+  .restaurant-evidence-lightbox-close { top: 12px; right: 12px; width: 42px; height: 42px; }
 }
