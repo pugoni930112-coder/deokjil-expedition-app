@@ -212,7 +212,7 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
           </div>
         )}
         {error && <p className="marketplace-chat-error" role="alert">{error}</p>}
-        <p className="marketplace-chat-privacy">전화번호, 주소, 계좌번호 등 개인정보는 채팅에서도 공유하지 말고, 앱 안에서 교환 약속을 정해 주세요.</p>
+        <p className="marketplace-chat-privacy">전화번호나 주소는 공개 글에 올리지 마세요. 거래 상대를 확인한 뒤 채팅에서 필요한 정보만 신중하게 공유해 주세요.</p>
       </section>
     </div>
   )
