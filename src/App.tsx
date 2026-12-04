@@ -9,6 +9,7 @@ import RestaurantMap from './pages/RestaurantMap'
 import Signup from './pages/Signup'
 import PasswordReset from './pages/PasswordReset'
 import AccountSettings from './pages/AccountSettings'
+import Community from './pages/Community'
 import AuthModal from './components/AuthModal'
 import { getSupabaseClient, isSupabaseConfigured } from './lib/supabase'
 import './App.css'
@@ -36,40 +37,6 @@ class RestaurantMapErrorBoundary extends Component<{ children: ReactNode }, { er
     }
     return this.props.children
   }
-}
-
-function SubPage({
-  title,
-  description,
-}: {
-  title: string
-  description: string
-}) {
-  return (
-    <section
-      style={{
-        minHeight: '65vh',
-        padding: '100px 8%',
-        textAlign: 'center',
-        background: '#090909',
-      }}
-    >
-      <span className="section-label">OUR FAN JOURNEY</span>
-      <h1 style={{ fontSize: '36px', marginTop: '25px' }}>
-        {title}
-      </h1>
-      <p style={{ color: '#999', marginTop: '20px' }}>
-        {description}
-      </p>
-      <Link
-        to="/"
-        className="hero-button"
-        style={{ marginTop: '35px' }}
-      >
-        HOME으로 돌아가기 →
-      </Link>
-    </section>
-  )
 }
 
 function App() {
@@ -214,12 +181,7 @@ function App() {
 
             <Route
               path="/community"
-              element={
-                <SubPage
-                  title="정보 공유"
-                  description="팬들과 유용한 소식과 정보를 나눠요."
-                />
-              }
+              element={<Community userId={session?.user.id} onRequireSignIn={() => setIsAuthModalOpen(true)} />}
             />
 
             <Route
