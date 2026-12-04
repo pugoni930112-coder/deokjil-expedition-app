@@ -897,8 +897,6 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
                 <ContributionHistory
                   items={contributions.filter((item) => item.restaurant_id === selectedRestaurant.id)}
                   emptyText="아직 이 가게에 등록된 추가 정보가 없어요."
-                  onEdit={beginEditingContribution}
-                  onDelete={(item) => void handleDeleteContribution(item)}
                 />
               </section>
             )}
