@@ -171,7 +171,7 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
         <header className="marketplace-chat-header">
           <div>
             <span className="section-label">PRIVATE EXCHANGE CHAT</span>
-            <h2 id="photocard-chat-title">{activeThreadId ? '포카 교환 채팅' : '교환 문의함'}</h2>
+            <h2 id="photocard-chat-title">{activeThreadId ? '포카 교환 채팅' : '내 교환 채팅'}</h2>
           </div>
           <button type="button" className="record-modal-close" aria-label="채팅 닫기" onClick={onClose}>×</button>
         </header>
@@ -212,7 +212,7 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
           </div>
         )}
         {error && <p className="marketplace-chat-error" role="alert">{error}</p>}
-        <p className="marketplace-chat-privacy">전화번호나 주소는 공개 글에 올리지 마세요. 거래 상대를 확인한 뒤 채팅에서 필요한 정보만 신중하게 공유해 주세요.</p>
+        <p className="marketplace-chat-privacy">운영자에게 자동 전달되는 문의함이 아니라, 해당 글의 작성자와 문의 회원만 참여하는 1:1 대화예요. 전화번호나 주소는 공개 글에 올리지 말고, 거래 상대를 확인한 뒤 채팅에서 필요한 정보만 신중하게 공유해 주세요.</p>
       </section>
     </div>
   )

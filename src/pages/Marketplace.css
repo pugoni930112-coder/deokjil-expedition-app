@@ -731,6 +731,10 @@
 .photocard-status-filters button.is-active,
 .photocard-favorites-toggle.is-active { border-color: #9d82ae; color: #f2e5fa; background: #2a2230; }
 .photocard-favorites-toggle { color: #dca0c0; }
+.photocard-trade-notice { display: flex; align-items: flex-start; gap: 12px; max-width: 1100px; margin: 0 auto 19px; padding: 15px 17px; border: 1px solid #4c4352; border-left: 3px solid #ad91bd; border-radius: 8px; background: #1c1920; }
+.photocard-trade-notice > span { color: #d8c0e3; font-size: 18px; }
+.photocard-trade-notice h2 { margin: 0 0 5px; color: #e7d9ed; font-size: 12px; }
+.photocard-trade-notice p { margin: 0; color: #aaa2ae; font-size: 11px; line-height: 1.7; }
 .photocard-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .photocard-grid .marketplace-card { position: relative; padding: 16px; border-color: #38323d; border-radius: 12px; background: linear-gradient(145deg, #1b1a1f, #121214); transition: transform .18s ease, border-color .18s ease; }
 .photocard-grid .marketplace-card:hover { transform: translateY(-3px); border-color: #766483; }

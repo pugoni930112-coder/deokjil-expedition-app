@@ -356,7 +356,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
 
       <div className="marketplace-toolbar">
         {isExchange && <span className="photocard-result-count">포카 매물 <strong>{visiblePosts.length}</strong></span>}
-        {isExchange && userId && <button className="photocard-inbox-button" type="button" onClick={handleOpenInbox}>채팅 문의함</button>}
+        {isExchange && userId && <button className="photocard-inbox-button" type="button" onClick={handleOpenInbox}>내 교환 채팅</button>}
         <button className="marketplace-create-button" type="button" onClick={handleCreateClick}>
           {userId ? (isExchange ? '+ 내 포카 등록' : '+ 글쓰기') : '로그인 후 글쓰기'}
         </button>
@@ -371,6 +371,16 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
           </div>
           <button className={`photocard-favorites-toggle${showFavoritesOnly ? ' is-active' : ''}`} type="button" aria-pressed={showFavoritesOnly} onClick={() => setShowFavoritesOnly((value) => !value)}>♡ 찜한 포카</button>
         </div>
+      )}
+
+      {isExchange && (
+        <aside className="photocard-trade-notice" aria-labelledby="photocard-trade-notice-title">
+          <span aria-hidden="true">ⓘ</span>
+          <div>
+            <h2 id="photocard-trade-notice-title">포카 교환 안내</h2>
+            <p>교환은 회원 간 직접 진행됩니다. 운영자는 거래 당사자가 아니며, 카드 상태·발송·분실·파손 등 개별 교환의 결과를 보증하지 않습니다. 교환 조건과 배송 방법을 거래 전에 충분히 확인해 주세요. 이 안내는 관련 법령에 따른 운영자의 책임을 제한하지 않습니다.</p>
+          </div>
+        </aside>
       )}
 
       {!isSupabaseConfigured() && (
@@ -465,12 +475,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
         </div>
       )}
 
-      {isExchange ? (
-        <aside className="marketplace-safety">
-          <h2>안전한 교환을 위해</h2>
-          <p>개인 연락처나 주소를 게시글에 적지 마세요. 교환 조건과 배송 방법을 충분히 확인하고, 개인정보는 안전한 방법으로 주고받아 주세요.</p>
-        </aside>
-      ) : (
+      {!isExchange && (
         <aside className="marketplace-safety marketplace-transaction-notice" aria-labelledby="marketplace-transaction-title">
           <span className="marketplace-notice-label">거래 전 꼭 확인해 주세요</span>
           <h2 id="marketplace-transaction-title">판매자와 구매자 간의 거래입니다</h2>
