@@ -77,6 +77,12 @@
 .community-detail-attachments { margin-top: 28px; padding-top: 22px; border-top: 1px solid #333; }
 .community-detail-attachments h3 { margin: 0; color: #e8d7ae; font-size: 15px; }
 .community-detail-attachment a { color: #e7d39a; }
+.community-image-preview-button { display: block; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: zoom-in; }
+.community-image-preview-button img { display: block; }
+.community-image-lightbox { position: fixed; z-index: 3000; inset: 0; display: grid; place-items: center; padding: 64px 24px 46px; background: rgba(0, 0, 0, .94); cursor: zoom-out; }
+.community-image-lightbox > img { max-width: min(100%, 1200px); max-height: calc(100vh - 130px); object-fit: contain; }
+.community-image-lightbox > span { position: absolute; bottom: 18px; max-width: calc(100% - 40px); overflow: hidden; color: #bbb; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.community-image-lightbox-close { position: absolute; top: 18px; right: 22px; display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid #888; border-radius: 50%; color: white; background: #181818; font: inherit; font-size: 32px; line-height: 1; cursor: pointer; }
 .community-download-file { display: grid; place-content: center; gap: 8px; min-height: 120px; border: 1px solid #3b3b3b; border-radius: 8px; text-align: center; background: #191a1b; }
 .community-download-file span { max-width: 100%; overflow: hidden; padding: 0 8px; color: #aaa; text-overflow: ellipsis; white-space: nowrap; }
 .community-file-loading { display: grid; place-items: center; min-height: 150px; border-radius: 8px; background: #191a1b; }
@@ -103,4 +109,6 @@
   .community-post-detail-inline { padding: 18px 15px; }
   .community-detail-title-row { align-items: flex-start; flex-direction: column; }
   .community-attachment-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+  .community-image-lightbox { padding-right: 12px; padding-left: 12px; }
+  .community-image-lightbox-close { top: 12px; right: 12px; width: 42px; height: 42px; }
 }

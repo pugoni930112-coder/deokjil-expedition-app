@@ -42,6 +42,7 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
   const [category, setCategory] = useState<CommunityCategory>('정보')
   const [selectedPost, setSelectedPost] = useState<CommunityPost | null>(null)
   const [detailAttachments, setDetailAttachments] = useState<CommunityAttachment[]>([])
+  const [previewImage, setPreviewImage] = useState<{ url: string; name: string } | null>(null)
   const [selectedFiles, setSelectedFiles] = useState<SelectedAttachment[]>([])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -52,6 +53,15 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
     previewUrls.current.forEach((url) => URL.revokeObjectURL(url))
     previewUrls.current.clear()
   }, [])
+
+  useEffect(() => {
+    if (!previewImage) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPreviewImage(null)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [previewImage])
 
   const loadPosts = useCallback(async () => {
     if (!isSupabaseConfigured()) {
@@ -325,7 +335,7 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
                 <div className="community-attachment-grid">
                   {detailAttachments.map((attachment) => (
                     <div className="community-detail-attachment" key={attachment.path}>
-                      {attachment.url && attachment.kind === 'image' ? <a href={attachment.url} target="_blank" rel="noreferrer"><img src={attachment.url} alt={attachment.name} /></a>
+                      {attachment.url && attachment.kind === 'image' ? <button className="community-image-preview-button" type="button" onClick={() => setPreviewImage({ url: attachment.url!, name: attachment.name })} aria-label={`${attachment.name} 이미지 크게 보기`}><img src={attachment.url} alt={attachment.name} /></button>
                         : attachment.url && attachment.kind === 'video' ? <video src={attachment.url} controls playsInline />
                           : attachment.url ? <a className="community-download-file" href={attachment.url} target="_blank" rel="noreferrer">PDF 보기 ↗<span>{attachment.name}</span></a>
                             : <span className="community-file-loading">{attachment.loadFailed ? '첨부파일을 열 수 없어요.' : '첨부파일을 불러오는 중…'}</span>}
@@ -356,6 +366,14 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
       </div>
 
       {!userId && <p className="community-login-note">글을 쓰려면 로그인해 주세요. 게시글은 누구나 읽을 수 있어요.</p>}
+
+      {previewImage && (
+        <div className="community-image-lightbox" role="dialog" aria-modal="true" aria-label="첨부 이미지 보기" onClick={() => setPreviewImage(null)}>
+          <button className="community-image-lightbox-close" type="button" aria-label="이미지 닫기" onClick={() => setPreviewImage(null)}>×</button>
+          <img src={previewImage.url} alt={previewImage.name} onClick={(event) => event.stopPropagation()} />
+          <span>{previewImage.name}</span>
+        </div>
+      )}
     </section>
   )
 }
