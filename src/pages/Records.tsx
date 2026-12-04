@@ -331,145 +331,6 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
   return (
     <div className="records-page">
 
-{isFormOpen && (
-  <div className="record-modal-overlay">
-    <div className="record-modal">
-      <div className="record-modal-header">
-        <div>
-          <span className="section-label">NEW EXPEDITION</span>
-          <h2>새로운 원정 기록</h2>
-        </div>
-
-        <button
-          className="record-modal-close"
-          onClick={() => setIsFormOpen(false)}
-        >
-          ×
-        </button>
-      </div>
-
-      <p className="record-modal-description">
-        소중했던 순간을 우리만의 기록으로 남겨보세요.
-      </p>
-
-      
-<div className="record-modal-placeholder">
-  <input
-    id="record-media"
-    type="file"
-    accept="image/*,video/mp4,video/webm,video/quicktime"
-    style={{ display: 'none' }}
-    onChange={(event) => { void handleMediaSelection(event.target.files?.[0]); event.target.value = '' }}
-  />
-
-  <label htmlFor="record-media" className="record-photo-label">
-    {selectedMedia ? (
-      selectedMedia.type === 'video' ? (
-        <video src={selectedMedia.previewUrl} controls playsInline className="record-photo-preview" aria-label="선택한 원정 기록 동영상 미리보기" />
-      ) : (
-        <img src={selectedMedia.previewUrl} alt="선택한 원정 기록 사진" className="record-photo-preview" />
-      )
-    ) : (
-      <>
-        <span>＋</span>
-        <p>사진 또는 동영상 첨부하기</p>
-        <small>클릭해서 파일을 선택해 주세요.</small>
-      </>
-    )}
-  </label>
-  <p className="record-media-hint">사진 또는 동영상을 첨부할 수 있어요. 동영상 길이는 최대 1분으로 제한됩니다.</p>
-
-  {selectedMedia && (
-    <button
-      type="button"
-      className="record-photo-change"
-      onClick={() => {
-        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
-        previewUrlRef.current = null
-        setSelectedMedia(null)
-        const input = document.getElementById('record-media') as HTMLInputElement
-        input.value = ''
-      }}
-    >
-      첨부 다시 선택하기
-    </button>
-  )}
-</div>
-
-
-      <label className="record-modal-label">
-        기록 제목
-       <input
-  placeholder="예: EXO 콘서트 다녀온 날"
-  value={title}
-  onChange={(event) => setTitle(event.target.value)}
-/>
-      </label>
-
-      <label className="record-modal-label">
-        카테고리
-       <select
-  value={category}
-  onChange={(event) => setCategory(event.target.value)}
->
-  {categories.slice(1).map((item) => <option key={item}>{item}</option>)}
-</select>
-      </label>
-
-      <div className="record-modal-row">
-        <label className="record-modal-label">
-          방문 날짜
-        <input
-  type="date"
-  value={date}
-  onChange={(event) => setDate(event.target.value)}
-/>
-        </label>
-
-        <label className="record-modal-label">
-          방문 장소
-         <input
-  placeholder="방문 장소"
-  value={place}
-  onChange={(event) => setPlace(event.target.value)}
-/>
-        </label>
-      </div>
-
-      <label className="record-modal-label">
-        나의 후기
-       <textarea
-  placeholder="오늘의 특별했던 순간을 기록해 보세요."
-  value={review}
-  onChange={(event) => setReview(event.target.value)}
-/>
-      </label>
-
-      {saveError && <p className="record-save-error">{saveError}</p>}
-
-      <div className="record-modal-actions">
-        <button
-          type="button"
-          className="record-cancel-button"
-          disabled={isSaving}
-          onClick={() => setIsFormOpen(false)}
-        >
-          취소
-        </button>
-
-       <button
-  type="button"
-  className="record-save-button"
-  disabled={isSaving}
-  onClick={handleSave}
->
-  {isSaving ? '저장 중…' : '기록 저장하기'}
-</button>
-      </div>
-    </div>
-  </div>
-)}
-
       <section className="records-hero">
         <div className="records-hero-content">
           <span className="section-label">OUR EXPEDITION RECORDS</span>
@@ -506,11 +367,92 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
 
           <button
   className="record-add-button"
-  onClick={() => setIsFormOpen(true)}
+  type="button"
+  aria-expanded={isFormOpen}
+  onClick={() => setIsFormOpen((open) => !open)}
 >
-  + 기록 추가하기
+  {isFormOpen ? '작성 닫기' : '+ 기록 추가하기'}
 </button>
         </div>
+
+        {isFormOpen && (
+          <section className="record-inline-form" aria-labelledby="record-inline-title">
+            <header className="record-inline-header">
+              <div>
+                <span className="section-label">NEW EXPEDITION</span>
+                <h2 id="record-inline-title">새로운 원정 기록</h2>
+                <p>소중했던 순간을 우리만의 기록으로 남겨보세요.</p>
+              </div>
+              <button type="button" className="record-inline-close" disabled={isSaving} onClick={() => setIsFormOpen(false)} aria-label="기록 작성 닫기">×</button>
+            </header>
+
+            <div className="record-inline-grid">
+              <div className="record-inline-media record-modal-placeholder">
+                <input
+                  id="record-media"
+                  type="file"
+                  accept="image/*,video/mp4,video/webm,video/quicktime"
+                  style={{ display: 'none' }}
+                  onChange={(event) => { void handleMediaSelection(event.target.files?.[0]); event.target.value = '' }}
+                />
+                <label htmlFor="record-media" className="record-photo-label">
+                  {selectedMedia ? (
+                    selectedMedia.type === 'video' ? (
+                      <video src={selectedMedia.previewUrl} controls playsInline className="record-photo-preview" aria-label="선택한 원정 기록 동영상 미리보기" />
+                    ) : (
+                      <img src={selectedMedia.previewUrl} alt="선택한 원정 기록 사진" className="record-photo-preview" />
+                    )
+                  ) : (
+                    <><span>＋</span><p>사진 또는 동영상 첨부하기</p><small>클릭해서 파일을 선택해 주세요.</small></>
+                  )}
+                </label>
+                <p className="record-media-hint">사진 또는 동영상을 첨부할 수 있어요. 동영상 길이는 최대 1분으로 제한됩니다.</p>
+                {selectedMedia && (
+                  <button type="button" className="record-photo-change" onClick={() => {
+                    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+                    previewUrlRef.current = null
+                    setSelectedMedia(null)
+                    const input = document.getElementById('record-media') as HTMLInputElement
+                    input.value = ''
+                  }}>첨부 다시 선택하기</button>
+                )}
+              </div>
+
+              <div className="record-inline-fields">
+                <label className="record-modal-label">
+                  기록 제목
+                  <input placeholder="예: EXO 콘서트 다녀온 날" value={title} onChange={(event) => setTitle(event.target.value)} />
+                </label>
+                <label className="record-modal-label">
+                  카테고리
+                  <select value={category} onChange={(event) => setCategory(event.target.value)}>
+                    {categories.slice(1).map((item) => <option key={item}>{item}</option>)}
+                  </select>
+                </label>
+                <div className="record-modal-row">
+                  <label className="record-modal-label">
+                    방문 날짜
+                    <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+                  </label>
+                  <label className="record-modal-label">
+                    방문 장소
+                    <input placeholder="방문 장소" value={place} onChange={(event) => setPlace(event.target.value)} />
+                  </label>
+                </div>
+                <label className="record-modal-label">
+                  나의 후기
+                  <textarea placeholder="오늘의 특별했던 순간을 기록해 보세요." value={review} onChange={(event) => setReview(event.target.value)} />
+                </label>
+              </div>
+            </div>
+
+            {saveError && <p className="record-save-error">{saveError}</p>}
+            <div className="record-modal-actions">
+              <button type="button" className="record-cancel-button" disabled={isSaving} onClick={() => setIsFormOpen(false)}>취소</button>
+              <button type="button" className="record-save-button" disabled={isSaving} onClick={handleSave}>{isSaving ? '저장 중…' : '기록 저장하기'}</button>
+            </div>
+          </section>
+        )}
 
         {saveError && !isFormOpen && <p className="record-save-error">{saveError}</p>}
         {isLoadingRecords && <p className="records-status">저장된 원정 기록을 불러오는 중…</p>}
