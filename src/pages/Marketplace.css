@@ -767,6 +767,48 @@
 .photocard-direction-fieldset label > span { display: grid; gap: 4px; }
 .photocard-direction-fieldset strong { color: #f0e6f4; font-size: 13px; }
 .photocard-direction-fieldset small { color: #a49aa8; font-size: 11px; }
+.marketplace-exchange-page .marketplace-toolbar { justify-content: space-between; }
+.photocard-inbox-button { min-height: 42px; margin-left: auto; padding: 0 15px; border: 1px solid #51465a; border-radius: 9px; color: #e2d3eb; background: #1c1920; font: inherit; font-size: 12px; cursor: pointer; }
+.photocard-inbox-button:hover { border-color: #9378a4; background: #27202d; }
+.photocard-chat-start-button { background: #e6d8ee; }
+.marketplace-chat-overlay { z-index: 1800; }
+.marketplace-chat-modal { display: flex; flex-direction: column; width: min(680px, 100%); height: min(760px, 88vh); max-height: 88vh; overflow: hidden; }
+.marketplace-chat-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; padding-bottom: 17px; border-bottom: 1px solid #343039; }
+.marketplace-chat-header h2 { margin: 8px 0 0; font-size: 22px; }
+.marketplace-chat-thread-heading { display: flex; align-items: center; gap: 13px; padding: 13px 0; border-bottom: 1px solid #302d33; }
+.marketplace-chat-thread-heading > button { padding: 8px 10px; border: 1px solid #46404a; border-radius: 7px; color: #c9b9d2; background: #1c1a1e; cursor: pointer; }
+.marketplace-chat-thread-heading > div { display: grid; gap: 4px; min-width: 0; }
+.marketplace-chat-thread-heading strong { overflow: hidden; color: #f1eaf4; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.marketplace-chat-thread-heading span { color: #938b98; font-size: 11px; }
+.marketplace-chat-messages, .marketplace-chat-thread-list { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 2px; }
+.marketplace-chat-empty { display: grid; place-items: center; min-height: 150px; margin: 0; color: #9d96a2; font-size: 13px; line-height: 1.7; text-align: center; }
+.marketplace-chat-thread-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 7px; border: 0; border-bottom: 1px solid #302d33; color: #eee; text-align: left; background: transparent; cursor: pointer; }
+.marketplace-chat-thread-row:hover { background: #201d23; }
+.marketplace-chat-avatar { display: grid; flex: 0 0 40px; width: 40px; height: 40px; place-items: center; border: 1px solid #5c4d66; border-radius: 50%; color: #d5bce3; background: #29222e; }
+.marketplace-chat-thread-copy { display: grid; flex: 1; gap: 5px; min-width: 0; }
+.marketplace-chat-thread-copy strong, .marketplace-chat-thread-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.marketplace-chat-thread-copy strong { font-size: 13px; }
+.marketplace-chat-thread-copy span, .marketplace-chat-thread-row time { color: #99919e; font-size: 11px; }
+.marketplace-chat-message { display: grid; justify-items: start; max-width: 82%; margin: 0 0 14px; }
+.marketplace-chat-message.is-mine { justify-items: end; margin-left: auto; }
+.marketplace-chat-message > strong { margin: 0 0 5px 3px; color: #b8a6c3; font-size: 11px; }
+.marketplace-chat-message > p { margin: 0; padding: 10px 13px; border: 1px solid #3a3540; border-radius: 13px 13px 13px 3px; color: #eee8f1; background: #211e25; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.marketplace-chat-message.is-mine > p { border-color: #705c7c; border-radius: 13px 13px 3px 13px; color: #19151d; background: #d8c6e2; }
+.marketplace-chat-message time { margin: 5px 3px 0; color: #79737d; font-size: 10px; }
+.marketplace-chat-compose { display: flex; align-items: flex-end; gap: 9px; padding-top: 12px; border-top: 1px solid #343039; }
+.marketplace-chat-compose textarea { flex: 1; min-height: 48px; max-height: 120px; resize: vertical; padding: 11px 12px; border: 1px solid #48424d; border-radius: 8px; outline: 0; color: #f1eaf4; background: #111114; font: inherit; font-size: 13px; }
+.marketplace-chat-compose textarea:focus { border-color: #987eaa; }
+.marketplace-chat-compose > button { min-height: 44px; padding: 0 15px; border: 0; border-radius: 8px; color: #1b1620; background: #dfcde9; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.marketplace-chat-compose > button:disabled { color: #85808a; background: #39363b; cursor: not-allowed; }
+.marketplace-chat-error { margin: 10px 0 0; color: #ffaaaa; font-size: 12px; }
+.marketplace-chat-privacy { margin: 13px 0 0; padding-top: 11px; border-top: 1px solid #2e2b31; color: #8f8994; font-size: 10px; line-height: 1.6; }
+@media (max-width: 600px) {
+  .marketplace-exchange-page .marketplace-toolbar { flex-wrap: wrap; }
+  .photocard-result-count { flex: 1; }
+  .photocard-inbox-button { margin-left: 0; }
+  .marketplace-chat-modal { padding: 18px 15px; }
+  .marketplace-chat-compose > button { padding: 0 11px; }
+}
 
 @media (max-width: 900px) {
   .photocard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

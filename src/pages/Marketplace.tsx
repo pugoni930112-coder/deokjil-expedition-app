@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase'
+import PhotocardChat from '../components/PhotocardChat'
 import './Marketplace.css'
 
 type ListingType = 'photocard_exchange' | 'goods_sale'
 type ItemCondition = '미개봉' | '새상품' | '상태 좋음' | '사용감 있음'
-type ExchangeDirection = 'member_to_do' | 'do_to_member'
+type ExchangeDirection = 'member_to_do' | 'do_to_member' | 'do_to_do'
 type MarketplaceMedia = { path: string; type: 'image' | 'video' }
 type SelectedMarketplaceMedia = { file: File; previewUrl: string; type: 'image' | 'video' }
 
@@ -75,6 +76,8 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'reserved'>('all')
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false)
   const [favoriteIds, setFavoriteIds] = useState<string[]>([])
+  const [isChatOpen, setIsChatOpen] = useState(false)
+  const [chatInitialPost, setChatInitialPost] = useState<{ id: string; title: string } | null>(null)
   const previewUrls = useRef(new Set<string>())
 
   useEffect(() => {
@@ -225,6 +228,24 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     setSelectedPost((current) => current?.id === post.id ? data as MarketplacePost : current)
   }
 
+  const handleStartChat = (post: MarketplacePost) => {
+    if (!userId) {
+      onRequireSignIn()
+      return
+    }
+    setChatInitialPost({ id: post.id, title: post.item_name })
+    setIsChatOpen(true)
+  }
+
+  const handleOpenInbox = () => {
+    if (!userId) {
+      onRequireSignIn()
+      return
+    }
+    setChatInitialPost(null)
+    setIsChatOpen(true)
+  }
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
@@ -236,14 +257,16 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
 
     const itemName = form.itemName.trim()
     const desiredItem = form.desiredItem.trim()
-    const memberName = form.member === '그 외' ? form.otherMember.trim() : form.member
+    const memberName = form.exchangeDirection === 'do_to_do'
+      ? 'D.O.'
+      : form.member === '그 외' ? form.otherMember.trim() : form.member
     const price = Number(form.price)
     const shippingFee = form.shippingMode === 'free' ? 0 : Number(form.shippingFee)
     if (!itemName || (isExchange && !desiredItem) || (!isExchange && (!Number.isFinite(price) || price <= 0))) {
       setError(isExchange ? '교환할 포카와 원하는 포카를 입력해 주세요.' : '굿즈 이름과 판매 가격을 입력해 주세요.')
       return
     }
-    if (isExchange && (!memberName || memberName === 'D.O.')) {
+    if (isExchange && form.exchangeDirection !== 'do_to_do' && (!memberName || memberName === 'D.O.')) {
       setError('도경수와 교환할 다른 멤버를 선택해 주세요.')
       return
     }
@@ -279,7 +302,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
           user_id: userId,
           listing_type: listingType,
           artist_name: isExchange
-            ? `EXO · ${form.exchangeDirection === 'member_to_do' ? `${memberName} → 도경수` : `도경수 → ${memberName}`}`
+            ? `EXO · ${form.exchangeDirection === 'member_to_do' ? `${memberName} → 도경수` : form.exchangeDirection === 'do_to_member' ? `도경수 → ${memberName}` : '도경수 → 도경수'}`
             : form.artistName.trim() || 'EXO',
           item_name: itemName,
           desired_item: isExchange ? desiredItem : null,
@@ -333,6 +356,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
 
       <div className="marketplace-toolbar">
         {isExchange && <span className="photocard-result-count">포카 매물 <strong>{visiblePosts.length}</strong></span>}
+        {isExchange && userId && <button className="photocard-inbox-button" type="button" onClick={handleOpenInbox}>채팅 문의함</button>}
         <button className="marketplace-create-button" type="button" onClick={handleCreateClick}>
           {userId ? (isExchange ? '+ 내 포카 등록' : '+ 글쓰기') : '로그인 후 글쓰기'}
         </button>
@@ -513,7 +537,14 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                 <p className="marketplace-purchase-caption">결제대행사 연동 후 안전결제가 가능해요.</p>
               </div>
             )}
-            <p className="marketplace-contact-note">{isExchange ? '교환 문의 기능은 준비 중이에요.' : '안전결제 연동 전이라 현재 사이트에서 결제할 수 없어요.'}</p>
+            {isExchange ? (
+              <div className="marketplace-purchase-area">
+                <button className="marketplace-purchase-button photocard-chat-start-button" type="button" onClick={() => handleStartChat(selectedPost)}>
+                  교환 채팅 시작하기 <span aria-hidden="true">♡</span>
+                </button>
+                <p className="marketplace-purchase-caption">개인정보를 공개하지 않고 글 작성자와 비공개로 대화해요.</p>
+              </div>
+            ) : <p className="marketplace-contact-note">안전결제 연동 전이라 현재 사이트에서 결제할 수 없어요.</p>}
           </section>
         </div>
       )}
@@ -544,13 +575,13 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                       아티스트 / 그룹
                       <div className="photocard-fixed-group">EXO <span>그룹 고정</span></div>
                     </div>
-                    <label className="record-modal-label">
+                    {form.exchangeDirection !== 'do_to_do' && <label className="record-modal-label">
                       교환할 멤버
                       <select value={form.member} onChange={(event) => setForm({ ...form, member: event.target.value, otherMember: '' })}>
                         {EXO_MEMBERS.map((member) => <option key={member}>{member}</option>)}
                       </select>
-                    </label>
-                    {form.member === '그 외' && (
+                    </label>}
+                    {form.exchangeDirection !== 'do_to_do' && form.member === '그 외' && (
                       <label className="record-modal-label">
                         멤버 이름
                         <input required maxLength={30} value={form.otherMember} onChange={(event) => setForm({ ...form, otherMember: event.target.value })} placeholder="EXO 멤버 이름을 입력해 주세요" />
@@ -566,6 +597,10 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                         <input type="radio" name="exchangeDirection" value="do_to_member" checked={form.exchangeDirection === 'do_to_member'} onChange={() => setForm({ ...form, exchangeDirection: 'do_to_member' })} />
                         <span><strong>도경수 → 멤버</strong><small>도경수 포카를 보내고 선택한 멤버 포카를 찾아요</small></span>
                       </label>
+                      <label className={form.exchangeDirection === 'do_to_do' ? 'is-selected' : ''}>
+                        <input type="radio" name="exchangeDirection" value="do_to_do" checked={form.exchangeDirection === 'do_to_do'} onChange={() => setForm({ ...form, exchangeDirection: 'do_to_do' })} />
+                        <span><strong>도경수 → 도경수</strong><small>다른 버전이나 특전의 도경수 포카를 교환해요</small></span>
+                      </label>
                     </fieldset>
                   </>
                 ) : (
@@ -575,7 +610,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                   </label>
                 )}
                 <label className="record-modal-label">
-                  {isExchange ? (form.exchangeDirection === 'member_to_do' ? '보낼 포카 정보' : '보낼 도경수 포카 정보') : '굿즈 이름'}
+                  {isExchange ? (form.exchangeDirection === 'member_to_do' ? '보낼 멤버 포카 정보' : '보낼 도경수 포카 정보') : '굿즈 이름'}
                   <input required maxLength={100} value={form.itemName} onChange={(event) => setForm({ ...form, itemName: event.target.value })} placeholder={isExchange ? '예: 앨범명, 버전, 특전 등' : '예: 공식 응원봉'} />
                 </label>
                 <label className="record-modal-label">
@@ -620,7 +655,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                 <h3>{isExchange ? '교환 조건' : '판매 및 배송'}</h3>
                 {isExchange ? (
                   <label className="record-modal-label">
-                    {form.exchangeDirection === 'member_to_do' ? '찾는 도경수 포카 정보' : '찾는 멤버 포카 정보'}
+                    {form.exchangeDirection === 'member_to_do' ? '찾는 도경수 포카 정보' : form.exchangeDirection === 'do_to_member' ? '찾는 멤버 포카 정보' : '찾는 다른 도경수 포카 정보'}
                     <input required maxLength={120} value={form.desiredItem} onChange={(event) => setForm({ ...form, desiredItem: event.target.value })} placeholder="예: 앨범명, 버전, 특전 등" />
                   </label>
                 ) : (
@@ -669,6 +704,13 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
           </section>
         </div>
       )}
+
+      {isExchange && <PhotocardChat
+        isOpen={isChatOpen}
+        userId={userId}
+        initialPost={chatInitialPost}
+        onClose={() => { setIsChatOpen(false); setChatInitialPost(null) }}
+      />}
     </section>
   )
 }
