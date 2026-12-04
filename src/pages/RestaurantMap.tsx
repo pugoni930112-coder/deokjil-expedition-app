@@ -78,7 +78,7 @@ function evidenceStoragePath(url: string) {
   try { return decodeURIComponent(url.slice(markerIndex + marker.length)) } catch { return null }
 }
 
-function ContributionHistory({ items, emptyText, onEdit, onDelete }: { items: RestaurantContribution[]; emptyText: string; onEdit?: (item: RestaurantContribution) => void; onDelete?: (item: RestaurantContribution) => void }) {
+function ContributionHistory({ items, emptyText }: { items: RestaurantContribution[]; emptyText: string }) {
   const safeItems = Array.isArray(items) ? items : []
   if (safeItems.length === 0) return <p className="restaurant-history-empty">{emptyText}</p>
 
@@ -91,7 +91,6 @@ function ContributionHistory({ items, emptyText, onEdit, onDelete }: { items: Re
         return (
         <article className="restaurant-history-item" key={item.id}>
           <div className="restaurant-history-meta"><strong>{item.author_label || '팬'}</strong><time>{new Date(item.created_at).toLocaleDateString('ko-KR')}</time></div>
-          {item.is_owner && (onEdit || onDelete) && <div className="restaurant-owner-actions">{onEdit && <button type="button" onClick={() => onEdit(item)}>내 정보 수정</button>}{onDelete && <button className="restaurant-owner-delete" type="button" onClick={() => onDelete(item)}>내 정보 삭제</button>}</div>}
           {item.evidence && <p>{item.evidence}</p>}
           {item.foods && <p><b>경수가 먹은 음식</b> · {item.foods}</p>}
           {media.length > 0 && (
@@ -551,25 +550,6 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
     setError('')
   }
 
-  const beginEditingContribution = (item: RestaurantContribution) => {
-    if (!item.is_owner || !userId) return
-    const restaurant = restaurants.find((place) => place.id === item.restaurant_id)
-    if (!restaurant) return
-    setSelectedRestaurant(restaurant)
-    setExistingRestaurant(restaurant)
-    setEditingRestaurantId(null)
-    setEditingContributionId(item.id)
-    setPickedLocation(null)
-    setForm({ ...emptyForm, name: restaurant.name, address: restaurant.address, evidence: item.evidence, foods: item.foods })
-    setEvidenceFiles([])
-    setRetainedEvidenceMedia(item.media || [])
-    setOriginalEvidenceMedia(item.media || [])
-    setAllowNewPlace(false)
-    setIsPickingLocation(false)
-    setIsFormOpen(true)
-    setError('')
-  }
-
   const beginPickingLocation = () => {
     setIsFormOpen(false)
     setIsPickingLocation(true)
@@ -752,30 +732,6 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
     }
   }
 
-  const handleDeleteContribution = async (item: RestaurantContribution) => {
-    if (!userId || !item.is_owner || !window.confirm('이 맛집 추가 정보를 삭제할까요? 첨부 파일도 함께 삭제돼요.')) return
-    setIsSaving(true)
-    const client = getSupabaseClient()
-    const { data, error: deleteError } = await client.from('fan_restaurant_contributions')
-      .delete().eq('id', item.id).select('id').maybeSingle()
-    if (deleteError || !data) {
-      setError('맛집 추가 정보를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')
-      setIsSaving(false)
-      return
-    }
-    const paths = (item.media || []).map((media) => evidenceStoragePath(media.url)).filter((path): path is string => Boolean(path))
-    if (paths.length) await client.storage.from(evidenceBucket).remove(paths)
-    const remaining = contributions.filter((contribution) => contribution.restaurant_id === item.restaurant_id && contribution.id !== item.id)
-    const restaurant = restaurants.find((place) => place.id === item.restaurant_id)
-    if (remaining.length === 0 && restaurant?.is_owner) {
-      const { data: removedPlace } = await client.from('fan_restaurants').delete().eq('id', restaurant.id).select('id').maybeSingle()
-      if (removedPlace) setRestaurants((current) => current.filter((place) => place.id !== restaurant.id))
-    }
-    setContributions((current) => current.filter((contribution) => contribution.id !== item.id))
-    setError('')
-    setIsSaving(false)
-  }
-
   const handleDeleteRestaurant = async (restaurant: FanRestaurant) => {
     if (!userId || !restaurant.is_owner) return
     const ownContributions = contributions.filter((item) => item.restaurant_id === restaurant.id)
@@ -883,23 +839,6 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
                 </div>
               )}
             </div>
-            {selectedRestaurant && !isFormOpen && !isPickingLocation && (
-              <section className="restaurant-map-detail-popup" aria-label={`${selectedRestaurant.name} 맛집 정보`} onMouseDown={(event) => event.stopPropagation()}>
-                <div className="restaurant-map-detail-heading">
-                  <div><span className="section-label">FAN SPOT</span><h2>{selectedRestaurant.name}</h2></div>
-                  <button type="button" onClick={() => setSelectedRestaurant(null)} aria-label="맛집 정보 닫기">×</button>
-                </div>
-                {selectedRestaurant.address && <p className="restaurant-map-detail-address">{selectedRestaurant.address}</p>}
-                {selectedRestaurant.is_owner && <div className="restaurant-owner-actions"><button type="button" onClick={() => beginEditingRestaurant(selectedRestaurant)}>내 장소 수정</button><button className="restaurant-owner-delete" type="button" onClick={() => void handleDeleteRestaurant(selectedRestaurant)}>내 장소 삭제</button></div>}
-                <button className="restaurant-contribution-add" type="button" onClick={() => beginAddingContribution(selectedRestaurant)}>
-                  + 이 가게 정보 추가
-                </button>
-                <ContributionHistory
-                  items={contributions.filter((item) => item.restaurant_id === selectedRestaurant.id)}
-                  emptyText="아직 이 가게에 등록된 추가 정보가 없어요."
-                />
-              </section>
-            )}
           </div>
 
           {isFormOpen && (
@@ -963,8 +902,6 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
                   <ContributionHistory
                     items={contributions.filter((item) => item.restaurant_id === existingRestaurant.id)}
                     emptyText="아직 등록된 추가 정보가 없어요. 첫 정보를 남겨 주세요."
-                    onEdit={beginEditingContribution}
-                    onDelete={(item) => void handleDeleteContribution(item)}
                   />
                 </section>
               )}
@@ -1028,8 +965,6 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
               <ContributionHistory
                 items={contributions.filter((item) => item.restaurant_id === selectedRestaurant.id)}
                 emptyText="아직 등록된 추가 정보가 없어요."
-                onEdit={beginEditingContribution}
-                onDelete={(item) => void handleDeleteContribution(item)}
               />
             </section>
           )}
