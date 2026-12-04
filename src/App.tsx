@@ -162,6 +162,7 @@ function App() {
               element={
                 <Records
                   userId={session?.user.id}
+                  userNickname={typeof session?.user.user_metadata.nickname === 'string' ? session.user.user_metadata.nickname : undefined}
                   onRequireSignIn={() => setIsAuthModalOpen(true)}
                 />
               }

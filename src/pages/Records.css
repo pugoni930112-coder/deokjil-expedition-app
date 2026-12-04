@@ -532,6 +532,38 @@
   margin-top: 20px;
 }
 
+.record-card { cursor: pointer; }
+.record-card:focus-visible { outline: 2px solid #a99acb; outline-offset: 3px; }
+.record-card-bottom { align-items: center; }
+.record-card-bottom button { padding: 4px 0; border: 0; color: #c7cbd1; background: transparent; font: inherit; font-size: 12px; cursor: pointer; }
+.record-card-bottom button:hover { color: #fff; }
+.record-card-bottom .record-like-button.is-liked,
+.record-detail-like.is-liked { color: #f19abb; }
+.records-empty-state { display: grid; justify-items: center; gap: 9px; min-height: 260px; align-content: center; border: 1px dashed #41414c; border-radius: 13px; background: #111219; text-align: center; }
+.records-empty-state > span { color: #c7cbd1; font-size: 32px; }
+.records-empty-state h2 { margin: 0; font-size: 18px; }
+.records-empty-state p { margin: 0 0 8px; color: #9999a7; font-size: 13px; }
+.record-detail-overlay { z-index: 1200; }
+.record-detail-modal { width: min(720px, 100%); max-height: 90vh; overflow-y: auto; }
+.record-detail-modal .record-modal-header h2 { margin-bottom: 7px; }
+.record-detail-author { margin: 3px 0 18px; color: #a7a7b5; font-size: 12px; }
+.record-detail-media { display: block; width: 100%; max-height: 55vh; margin: 0 auto 18px; border-radius: 8px; background: #0b0c11; object-fit: contain; }
+.record-detail-review { margin: 16px 0; color: #e2e2ea; font-size: 14px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+.record-detail-like { padding: 8px 0; border: 0; color: #d8d8e0; background: transparent; font: inherit; font-size: 13px; cursor: pointer; }
+.record-comments { margin-top: 16px; padding-top: 17px; border-top: 1px solid #373741; }
+.record-comments h3 { margin: 0 0 12px; font-size: 15px; }
+.record-comments-empty { margin: 14px 0; color: #9a9aa7; font-size: 12px; }
+.record-comment { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; padding: 12px 0; border-bottom: 1px solid #2f2f38; }
+.record-comment strong { color: #dedee6; font-size: 12px; }
+.record-comment time { color: #858591; font-size: 10px; }
+.record-comment p { grid-column: 1 / -1; margin: 0; color: #c4c4ce; font-size: 13px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.record-comment-form { display: grid; justify-items: end; gap: 9px; margin-top: 14px; }
+.record-comment-form textarea { box-sizing: border-box; width: 100%; padding: 11px 12px; border: 1px solid #484852; border-radius: 7px; outline: 0; color: #f0f0f5; background: #202127; font: inherit; font-size: 13px; resize: vertical; }
+.record-comment-form textarea:focus { border-color: #a99acb; }
+.record-comment-form button { min-height: 37px; padding: 0 14px; border: 1px solid #858593; border-radius: 6px; color: #15151a; background: #d8d8e0; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.record-comment-form button:disabled { opacity: .5; cursor: not-allowed; }
+.record-detail-error { margin: 12px 0 0; color: #ff9999; font-size: 12px; }
+
 @media (max-width: 720px) {
   .record-inline-grid {
     grid-template-columns: 1fr;
@@ -549,6 +581,12 @@
   .record-inline-header h2 {
     font-size: 21px;
   }
+}
+
+@media (max-width: 550px) {
+  .record-detail-modal { padding: 21px 17px; }
+  .record-detail-media { max-height: 42vh; }
+  .record-card-bottom button { font-size: 11px; }
 }
 
 .record-photo-change {

@@ -1,6 +1,6 @@
 
-import { useEffect, useRef, useState } from 'react'
-import { getSupabaseClient } from '../lib/supabase'
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
+import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase'
 import './Records.css'
 
 type RecordItem = {
@@ -13,6 +13,9 @@ type RecordItem = {
   icon: string
   image?: string
   mediaType?: 'image' | 'video'
+  author_nickname?: string
+  likeCount?: number
+  commentCount?: number
   id?: string
 }
 
@@ -25,69 +28,14 @@ type DatabaseRecord = {
   place: string
   review: string
   image_path: string | null
+  author_nickname: string
 }
 
 type RecordsProps = {
   userId?: string
+  userNickname?: string
   onRequireSignIn: () => void
 }
-
-const initialRecords: RecordItem[] = [
-  {
-    category: 'EXO 팬미팅',
-    title: 'EXO 팬미팅',
-    subtitle: 'TOGETHER AGAIN',
-    date: '2026.10.25',
-    place: '고척스카이돔',
-    review: '오랜만에 EXO 완전체 무대! 도경수의 무대는 역시 최고였어요 ♡',
-    icon: '✦',
-  },
-  {
-    category: '무대인사',
-    title: '영화 무대인사',
-    subtitle: '실낙원',
-    date: '2026.10.18',
-    place: 'CGV 왕십리',
-    review: '가까이에서 만난 도경수는 정말 멋졌어요!',
-    icon: '✧',
-  },
-  {
-    category: '팝업스토어',
-    title: 'D.O. 팝업스토어',
-    subtitle: 'SPECIAL POP-UP',
-    date: '2026.09.28',
-    place: '더현대 서울',
-    review: '귀여운 굿즈들이 가득! 역시 놓칠 수 없죠 ♡',
-    icon: '♡',
-  },
-  {
-    category: 'EXO 콘서트',
-    title: 'EXO 콘서트',
-    subtitle: 'EXIST',
-    date: '2026.07.12',
-    place: 'KSPO DOME',
-    review: 'EXO와 함께한 행복한 시간! 다시 또 꼭!',
-    icon: '✦',
-  },
-  {
-    category: '무대인사',
-    title: '영화 무대인사',
-    subtitle: '특별한 만남',
-    date: '2026.06.14',
-    place: 'CGV 왕십리',
-    review: '따뜻한 미소와 반가운 인사, 잊지 못할 하루 ♡',
-    icon: '✧',
-  },
-  {
-    category: '기타 (생일파티, 팬싸인회 등)',
-    title: 'EXO 콘서트 준비',
-    subtitle: 'OUR PREPARATION',
-    date: '2026.06.01',
-    place: '집',
-    review: '콘서트 준비부터 굿즈 정리까지! 설레는 마음으로 준비했어요.',
-    icon: '♡',
-  },
-]
 
 const categories = [
   '전체',
@@ -123,12 +71,19 @@ function readVideoDuration(file: File) {
   })
 }
 
-function Records({ userId, onRequireSignIn }: RecordsProps) {
+function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
   const [selectedCategory, setSelectedCategory] = useState('전체')
   const [isFormOpen, setIsFormOpen] = useState(false)
+  const [selectedRecord, setSelectedRecord] = useState<RecordItem | null>(null)
+  const [recordComments, setRecordComments] = useState<Array<{ id: string; author_nickname: string; content: string; created_at: string }>>([])
+  const [likedRecordIds, setLikedRecordIds] = useState<string[]>([])
+  const [commentDraft, setCommentDraft] = useState('')
+  const [detailError, setDetailError] = useState('')
+  const [isLoadingComments, setIsLoadingComments] = useState(false)
+  const [isSavingComment, setIsSavingComment] = useState(false)
   const [selectedMedia, setSelectedMedia] = useState<{ file: File; previewUrl: string; type: 'image' | 'video' } | null>(null)
-  const [records, setRecords] = useState<RecordItem[]>(initialRecords)
-  const [isLoadingRecords, setIsLoadingRecords] = useState(false)
+  const [records, setRecords] = useState<RecordItem[]>([])
+  const [isLoadingRecords, setIsLoadingRecords] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
 
@@ -174,8 +129,9 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
   useEffect(() => {
     let isActive = true
 
-    if (!userId) {
-      setRecords(initialRecords)
+    if (!isSupabaseConfigured()) {
+      setRecords([])
+      setIsLoadingRecords(false)
       return () => { isActive = false }
     }
 
@@ -183,9 +139,8 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
       setIsLoadingRecords(true)
       const supabase = getSupabaseClient()
       const { data, error } = await supabase
-        .from('expedition_records')
-        .select('id, category, title, subtitle, event_date, place, review, image_path')
-        .eq('user_id', userId)
+        .from('expedition_records_public')
+        .select('id, category, title, subtitle, event_date, place, review, image_path, author_nickname')
         .order('event_date', { ascending: false })
         .order('created_at', { ascending: false })
 
@@ -193,10 +148,20 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
 
       if (error) {
         setSaveError(`기록을 불러오지 못했어요: ${error.message}`)
-        setRecords(initialRecords)
+        setRecords([])
         setIsLoadingRecords(false)
         return
       }
+
+      const recordIds = (data || []).map((record) => record.id)
+      const [engagementResponse, likedResponse] = await Promise.all([
+        supabase.from('expedition_record_engagement_counts').select('record_id, like_count, comment_count').in('record_id', recordIds),
+        userId
+          ? supabase.from('expedition_record_likes').select('record_id').eq('user_id', userId).in('record_id', recordIds)
+          : Promise.resolve({ data: [], error: null }),
+      ])
+      const engagementByRecord = new Map((engagementResponse.data || []).map((item) => [item.record_id, item]))
+      setLikedRecordIds(userId ? (likedResponse.data || []).map((like) => like.record_id) : [])
 
       const savedRecords = await Promise.all((data as DatabaseRecord[]).map(async (record) => {
         let image: string | undefined
@@ -218,11 +183,14 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
           icon: record.category === '무대인사' ? '✧' : record.category.startsWith('기타') ? '♡' : '✦',
           image,
           mediaType: record.image_path && isVideoPath(record.image_path) ? 'video' as const : 'image' as const,
+          author_nickname: record.author_nickname,
+          likeCount: engagementByRecord.get(record.id)?.like_count || 0,
+          commentCount: engagementByRecord.get(record.id)?.comment_count || 0,
         }
       }))
 
       if (isActive) {
-        setRecords([...savedRecords, ...initialRecords])
+        setRecords(savedRecords)
         setIsLoadingRecords(false)
       }
     }
@@ -236,6 +204,83 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
     selectedCategory === '전체'
       ? records
       : records.filter((record) => record.category === selectedCategory)
+
+  const updateRecordEngagement = (recordId: string, likeCount: number, commentCount?: number) => {
+    setRecords((current) => current.map((record) => record.id === recordId
+      ? { ...record, likeCount, ...(commentCount === undefined ? {} : { commentCount }) }
+      : record))
+    setSelectedRecord((current) => current?.id === recordId
+      ? { ...current, likeCount, ...(commentCount === undefined ? {} : { commentCount }) }
+      : current)
+  }
+
+  const refreshRecordEngagement = async (recordId: string) => {
+    const { data } = await getSupabaseClient()
+      .from('expedition_record_engagement_counts')
+      .select('like_count, comment_count')
+      .eq('record_id', recordId)
+      .single()
+    if (data) updateRecordEngagement(recordId, data.like_count, data.comment_count)
+  }
+
+  const handleOpenRecord = async (record: RecordItem) => {
+    setSelectedRecord(record)
+    setRecordComments([])
+    setCommentDraft('')
+    setDetailError('')
+    if (!record.id) return
+    setIsLoadingComments(true)
+    const { data, error } = await getSupabaseClient()
+      .from('expedition_record_comments')
+      .select('id, author_nickname, content, created_at')
+      .eq('record_id', record.id)
+      .order('created_at', { ascending: true })
+    if (error) setDetailError(`댓글을 불러오지 못했어요: ${error.message}`)
+    else setRecordComments(data || [])
+    setIsLoadingComments(false)
+  }
+
+  const handleToggleLike = async (event: MouseEvent<HTMLButtonElement>, record: RecordItem) => {
+    event.stopPropagation()
+    if (!record.id) return
+    const recordId = record.id
+    if (!userId) {
+      onRequireSignIn()
+      return
+    }
+    const wasLiked = likedRecordIds.includes(record.id)
+    const result = wasLiked
+      ? await getSupabaseClient().from('expedition_record_likes').delete().eq('record_id', recordId).eq('user_id', userId)
+      : await getSupabaseClient().from('expedition_record_likes').insert({ record_id: recordId, user_id: userId })
+    if (result.error) {
+      setDetailError('좋아요를 반영하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      return
+    }
+    setLikedRecordIds((current) => wasLiked ? current.filter((id) => id !== recordId) : [...current, recordId])
+    await refreshRecordEngagement(recordId)
+  }
+
+  const handleSubmitComment = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const content = commentDraft.trim()
+    if (!selectedRecord?.id || !content) return
+    if (!userId) {
+      onRequireSignIn()
+      return
+    }
+    setIsSavingComment(true)
+    setDetailError('')
+    const { error } = await getSupabaseClient()
+      .from('expedition_record_comments')
+      .insert({ record_id: selectedRecord.id, user_id: userId, content })
+    if (error) setDetailError('댓글을 등록하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    else {
+      setCommentDraft('')
+      await handleOpenRecord({ ...selectedRecord, commentCount: (selectedRecord.commentCount || 0) + 1 })
+      await refreshRecordEngagement(selectedRecord.id)
+    }
+    setIsSavingComment(false)
+  }
 
   const handleSave = async () => {
     setSaveError('')
@@ -281,7 +326,7 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
           review: review.trim(),
           image_path: uploadedMediaPath,
         })
-        .select('id, category, title, subtitle, event_date, place, review, image_path')
+        .select('id, category, title, subtitle, event_date, place, review, image_path, author_nickname')
         .single()
 
       if (error) throw error
@@ -305,6 +350,9 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
         icon: data.category === '무대인사' ? '✧' : data.category.startsWith('기타') ? '♡' : '✦',
         image: savedImage,
         mediaType: selectedMedia?.type || (data.image_path && isVideoPath(data.image_path) ? 'video' : 'image'),
+        author_nickname: data.author_nickname || userNickname || '팬',
+        likeCount: 0,
+        commentCount: 0,
       }
 
       setRecords((previous) => [newRecord, ...previous])
@@ -381,7 +429,7 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
               <div>
                 <span className="section-label">NEW EXPEDITION</span>
                 <h2 id="record-inline-title">새로운 원정 기록</h2>
-                <p>소중했던 순간을 우리만의 기록으로 남겨보세요.</p>
+                <p>작성자 닉네임과 기록, 사진·영상은 다른 팬에게 공개되며 좋아요와 댓글을 받을 수 있어요. 연락처나 주소 등 개인정보는 적지 마세요.</p>
               </div>
               <button type="button" className="record-inline-close" disabled={isSaving} onClick={() => setIsFormOpen(false)} aria-label="기록 작성 닫기">×</button>
             </header>
@@ -462,13 +510,28 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
           <span className="records-sort">최신순　⌄</span>
         </div>
 
+        {filteredRecords.length === 0 && !isLoadingRecords ? (
+          <div className="records-empty-state">
+            <span aria-hidden="true">✦</span>
+            <h2>{selectedCategory === '전체' ? '아직 원정 기록이 없어요' : '이 분류의 기록이 없어요'}</h2>
+            <p>첫 기록을 남기고 팬들과 추억을 나눠보세요.</p>
+            <button type="button" className="record-add-button" onClick={() => setIsFormOpen(true)}>+ 첫 기록 남기기</button>
+          </div>
+        ) : (
         <div className="records-grid">
           {filteredRecords.map((record, index) => (
-            <article className="record-card" key={index}>
+            <article
+              className="record-card"
+              key={record.id || `${record.title}-${index}`}
+              tabIndex={0}
+              aria-label={`${record.title} 기록 상세 보기`}
+              onClick={() => void handleOpenRecord(record)}
+              onKeyDown={(event) => { if (event.currentTarget === event.target && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); void handleOpenRecord(record) } }}
+            >
               <div className={`record-image-placeholder image-${index % 3}`}>
   {record.image ? (
     record.mediaType === 'video' ? (
-      <video src={record.image} controls playsInline preload="metadata" className="record-card-image" aria-label={`${record.title} 동영상`} />
+      <video src={record.image} controls playsInline preload="metadata" className="record-card-image" aria-label={`${record.title} 동영상`} onClick={(event) => event.stopPropagation()} />
     ) : (
       <img src={record.image} alt={record.title} className="record-card-image" />
     )
@@ -495,14 +558,51 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
                 <p>{record.review}</p>
 
                 <div className="record-card-bottom">
-                  <span>♡ 좋아요</span>
-                  <span>댓글 남기기　›</span>
+                  <button type="button" className={`record-like-button${record.id && likedRecordIds.includes(record.id) ? ' is-liked' : ''}`} aria-pressed={record.id ? likedRecordIds.includes(record.id) : false} onClick={(event) => { void handleToggleLike(event, record) }}>♡ 좋아요 {record.likeCount || 0}</button>
+                  <button type="button" className="record-comment-button" onClick={(event) => { event.stopPropagation(); void handleOpenRecord(record) }}>댓글 {record.commentCount || 0}　›</button>
                 </div>
               </div>
             </article>
           ))}
         </div>
+        )}
       </section>
+
+      {selectedRecord && (
+        <div className="record-modal-overlay record-detail-overlay" onClick={() => setSelectedRecord(null)}>
+          <article className="record-modal record-detail-modal" role="dialog" aria-modal="true" aria-labelledby="record-detail-title" onClick={(event) => event.stopPropagation()}>
+            <header className="record-modal-header">
+              <div><span className="section-label">{selectedRecord.category}</span><h2 id="record-detail-title">{selectedRecord.title}</h2></div>
+              <button type="button" className="record-modal-close" aria-label="기록 닫기" onClick={() => setSelectedRecord(null)}>×</button>
+            </header>
+            <p className="record-detail-author">{selectedRecord.author_nickname || '팬'} · {selectedRecord.date} · {selectedRecord.place}</p>
+            {selectedRecord.image && (selectedRecord.mediaType === 'video'
+              ? <video className="record-detail-media" src={selectedRecord.image} controls playsInline preload="metadata" />
+              : <img className="record-detail-media" src={selectedRecord.image} alt={selectedRecord.title} />)}
+            <p className="record-detail-review">{selectedRecord.review || '남겨둔 후기가 없어요.'}</p>
+            <button type="button" className={`record-detail-like${selectedRecord.id && likedRecordIds.includes(selectedRecord.id) ? ' is-liked' : ''}`} aria-pressed={selectedRecord.id ? likedRecordIds.includes(selectedRecord.id) : false} onClick={(event) => { void handleToggleLike(event, selectedRecord) }}>
+              {selectedRecord.id && likedRecordIds.includes(selectedRecord.id) ? '♥ 좋아요' : '♡ 좋아요'} · {selectedRecord.likeCount || 0}
+            </button>
+            <section className="record-comments" aria-labelledby="record-comments-title">
+              <h3 id="record-comments-title">댓글 {selectedRecord.commentCount || 0}</h3>
+              {isLoadingComments ? <p className="record-comments-empty">댓글을 불러오는 중이에요…</p> : recordComments.length === 0 ? (
+                <p className="record-comments-empty">첫 댓글을 남겨보세요.</p>
+              ) : recordComments.map((comment) => (
+                <article className="record-comment" key={comment.id}>
+                  <strong>{comment.author_nickname}</strong>
+                  <time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString('ko-KR')}</time>
+                  <p>{comment.content}</p>
+                </article>
+              ))}
+              <form className="record-comment-form" onSubmit={handleSubmitComment}>
+                <textarea value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} maxLength={1000} rows={3} placeholder={userId ? '따뜻한 댓글을 남겨주세요.' : '댓글을 남기려면 로그인해 주세요.'} aria-label="댓글 내용" />
+                <button type="submit" disabled={!commentDraft.trim() || isSavingComment}>{isSavingComment ? '등록 중…' : '댓글 등록'}</button>
+              </form>
+              {detailError && <p className="record-detail-error" role="alert">{detailError}</p>}
+            </section>
+          </article>
+        </div>
+      )}
     </div>
   )
 }
