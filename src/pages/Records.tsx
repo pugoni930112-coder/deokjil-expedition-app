@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getSupabaseClient } from '../lib/supabase'
 import './Records.css'
 
@@ -12,6 +12,7 @@ type RecordItem = {
   review: string
   icon: string
   image?: string
+  mediaType?: 'image' | 'video'
   id?: string
 }
 
@@ -99,10 +100,33 @@ const categories = [
   '팝업스토어',
 ]
 
+function isVideoPath(path: string) {
+  return /\.(mp4|webm|mov)$/i.test(path)
+}
+
+function readVideoDuration(file: File) {
+  return new Promise<number>((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const video = document.createElement('video')
+    video.preload = 'metadata'
+    video.onloadedmetadata = () => {
+      const duration = video.duration
+      URL.revokeObjectURL(url)
+      if (Number.isFinite(duration)) resolve(duration)
+      else reject(new Error('영상 길이를 확인할 수 없어요.'))
+    }
+    video.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error('이 동영상 파일을 읽을 수 없어요.'))
+    }
+    video.src = url
+  })
+}
+
 function Records({ userId, onRequireSignIn }: RecordsProps) {
   const [selectedCategory, setSelectedCategory] = useState('전체')
   const [isFormOpen, setIsFormOpen] = useState(false)
-  const [selectedImage, setSelectedImage] = useState<string | null>(null)
+  const [selectedMedia, setSelectedMedia] = useState<{ file: File; previewUrl: string; type: 'image' | 'video' } | null>(null)
   const [records, setRecords] = useState<RecordItem[]>(initialRecords)
   const [isLoadingRecords, setIsLoadingRecords] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
@@ -113,6 +137,39 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
   const [date, setDate] = useState('')
   const [place, setPlace] = useState('')
   const [review, setReview] = useState('')
+  const previewUrlRef = useRef<string | null>(null)
+
+  useEffect(() => () => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+  }, [])
+
+  const handleMediaSelection = async (file?: File) => {
+    if (!file) return
+    setSaveError('')
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+    previewUrlRef.current = null
+    setSelectedMedia(null)
+    const isVideo = file.type.startsWith('video/')
+    if (!isVideo && !file.type.startsWith('image/')) {
+      setSaveError('사진 또는 동영상 파일을 선택해 주세요.')
+      return
+    }
+    if (isVideo) {
+      try {
+        const duration = await readVideoDuration(file)
+        if (duration > 60) {
+          setSaveError('동영상은 1분 이내로 올려 주세요.')
+          return
+        }
+      } catch (error) {
+        setSaveError(error instanceof Error ? error.message : '동영상 길이를 확인하지 못했어요.')
+        return
+      }
+    }
+    const previewUrl = URL.createObjectURL(file)
+    previewUrlRef.current = previewUrl
+    setSelectedMedia({ file, previewUrl, type: isVideo ? 'video' : 'image' })
+  }
 
   useEffect(() => {
     let isActive = true
@@ -160,6 +217,7 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
           review: record.review,
           icon: record.category === '무대인사' ? '✧' : record.category.startsWith('기타') ? '♡' : '✦',
           image,
+          mediaType: record.image_path && isVideoPath(record.image_path) ? 'video' as const : 'image' as const,
         }
       }))
 
@@ -194,18 +252,19 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
 
     setIsSaving(true)
     const supabase = getSupabaseClient()
-    let uploadedImagePath: string | null = null
+    let uploadedMediaPath: string | null = null
 
     try {
-      if (selectedImage) {
-        const imageBlob = await fetch(selectedImage).then((response) => response.blob())
-        const extension = imageBlob.type === 'image/jpeg'
+      if (selectedMedia) {
+        const extension = selectedMedia.file.type === 'image/jpeg'
           ? 'jpg'
-          : imageBlob.type.split('/')[1]?.replace('svg+xml', 'svg') || 'jpg'
-        uploadedImagePath = `${userId}/${crypto.randomUUID()}.${extension}`
+          : selectedMedia.file.type === 'video/quicktime'
+            ? 'mov'
+            : selectedMedia.file.type.split('/')[1]?.replace('svg+xml', 'svg') || selectedMedia.file.name.split('.').pop() || 'jpg'
+        uploadedMediaPath = `${userId}/${crypto.randomUUID()}.${extension}`
         const { error: uploadError } = await supabase.storage
           .from('expedition-record-photos')
-          .upload(uploadedImagePath, imageBlob, { contentType: imageBlob.type, upsert: false })
+          .upload(uploadedMediaPath, selectedMedia.file, { contentType: selectedMedia.file.type, upsert: false })
 
         if (uploadError) throw uploadError
       }
@@ -220,14 +279,14 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
           event_date: date,
           place: place.trim(),
           review: review.trim(),
-          image_path: uploadedImagePath,
+          image_path: uploadedMediaPath,
         })
         .select('id, category, title, subtitle, event_date, place, review, image_path')
         .single()
 
       if (error) throw error
 
-      let savedImage: string | undefined = selectedImage || undefined
+      let savedImage: string | undefined = selectedMedia?.previewUrl
       if (data.image_path) {
         const { data: signedImage } = await supabase.storage
           .from('expedition-record-photos')
@@ -245,6 +304,7 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
         review: data.review,
         icon: data.category === '무대인사' ? '✧' : data.category.startsWith('기타') ? '♡' : '✦',
         image: savedImage,
+        mediaType: selectedMedia?.type || (data.image_path && isVideoPath(data.image_path) ? 'video' : 'image'),
       }
 
       setRecords((previous) => [newRecord, ...previous])
@@ -253,12 +313,14 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
       setDate('')
       setPlace('')
       setReview('')
-      setSelectedImage(null)
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+      previewUrlRef.current = null
+      setSelectedMedia(null)
       setIsFormOpen(false)
       alert('원정 기록이 Supabase에 저장되었어요!')
     } catch (error) {
-      if (uploadedImagePath) {
-        await supabase.storage.from('expedition-record-photos').remove([uploadedImagePath])
+      if (uploadedMediaPath) {
+        await supabase.storage.from('expedition-record-photos').remove([uploadedMediaPath])
       }
       setSaveError(error instanceof Error ? error.message : '원정 기록을 저장하지 못했어요.')
     } finally {
@@ -293,52 +355,43 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
       
 <div className="record-modal-placeholder">
   <input
-    id="record-photo"
+    id="record-media"
     type="file"
-    accept="image/*"
+    accept="image/*,video/mp4,video/webm,video/quicktime"
     style={{ display: 'none' }}
-    onChange={(event) => {
-      const file = event.target.files?.[0]
-
-      if (file) {
-        const reader = new FileReader()
-
-        reader.onload = () => {
-          setSelectedImage(reader.result as string)
-        }
-
-        reader.readAsDataURL(file)
-      }
-    }}
+    onChange={(event) => { void handleMediaSelection(event.target.files?.[0]); event.target.value = '' }}
   />
 
-  <label htmlFor="record-photo" className="record-photo-label">
-    {selectedImage ? (
-      <img
-        src={selectedImage}
-        alt="선택한 원정 기록 사진"
-        className="record-photo-preview"
-      />
+  <label htmlFor="record-media" className="record-photo-label">
+    {selectedMedia ? (
+      selectedMedia.type === 'video' ? (
+        <video src={selectedMedia.previewUrl} controls playsInline className="record-photo-preview" aria-label="선택한 원정 기록 동영상 미리보기" />
+      ) : (
+        <img src={selectedMedia.previewUrl} alt="선택한 원정 기록 사진" className="record-photo-preview" />
+      )
     ) : (
       <>
         <span>＋</span>
-        <p>사진 첨부하기</p>
-        <small>클릭해서 사진을 선택해 주세요.</small>
+        <p>사진 또는 동영상 첨부하기</p>
+        <small>클릭해서 파일을 선택해 주세요.</small>
       </>
     )}
   </label>
+  <p className="record-media-hint">사진 또는 동영상을 첨부할 수 있어요. 동영상 길이는 최대 1분으로 제한됩니다.</p>
 
-  {selectedImage && (
+  {selectedMedia && (
     <button
       type="button"
       className="record-photo-change"
       onClick={() => {
-        setSelectedImage(null)
-        const input = document.getElementById('record-photo') as HTMLInputElement
+        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+        previewUrlRef.current = null
+        setSelectedMedia(null)
+        const input = document.getElementById('record-media') as HTMLInputElement
         input.value = ''
       }}
     >
-      사진 다시 선택하기
+      첨부 다시 선택하기
     </button>
   )}
 </div>
@@ -472,11 +525,11 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
             <article className="record-card" key={index}>
               <div className={`record-image-placeholder image-${index % 3}`}>
   {record.image ? (
-    <img
-      src={record.image}
-      alt={record.title}
-      className="record-card-image"
-    />
+    record.mediaType === 'video' ? (
+      <video src={record.image} controls playsInline preload="metadata" className="record-card-image" aria-label={`${record.title} 동영상`} />
+    ) : (
+      <img src={record.image} alt={record.title} className="record-card-image" />
+    )
   ) : (
     <>
       <span>{record.icon}</span>

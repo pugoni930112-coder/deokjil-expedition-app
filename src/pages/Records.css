@@ -454,6 +454,14 @@
   border-radius: 6px;
 }
 
+.record-media-hint {
+  margin: 8px 0 0;
+  color: #9b9b9b;
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+}
+
 .record-photo-change {
   display: block;
   margin: 10px auto 0;
