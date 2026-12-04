@@ -78,7 +78,7 @@ const initialRecords: RecordItem[] = [
     icon: '✧',
   },
   {
-    category: '그 외 (팬싸인회, 행사 등)',
+    category: '기타 (생일파티, 팬싸인회 등)',
     title: 'EXO 콘서트 준비',
     subtitle: 'OUR PREPARATION',
     date: '2026.06.01',
@@ -94,10 +94,9 @@ const categories = [
   '도경수 팬미팅',
   'EXO 콘서트',
   'EXO 팬미팅',
-  '기타 (생일파티 등)',
+  '기타 (생일파티, 팬싸인회 등)',
   '무대인사',
   '팝업스토어',
-  '그 외 (팬싸인회, 행사 등)',
 ]
 
 function Records({ userId, onRequireSignIn }: RecordsProps) {
