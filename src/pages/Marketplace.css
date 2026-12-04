@@ -757,6 +757,16 @@
 .marketplace-exchange-page .marketplace-safety h2 { color: #e4d2eb; }
 .marketplace-exchange-page .marketplace-form-section .marketplace-media-upload { margin-top: 15px; }
 .marketplace-exchange-page .marketplace-detail-media img { border: 1px solid #39323e; background: #111; }
+.photocard-fixed-group { display: flex; align-items: center; justify-content: space-between; min-height: 43px; padding: 0 12px; border: 1px solid #3a3a3a; border-radius: 5px; color: #eee7f2; background: #171717; }
+.photocard-fixed-group span { color: #9a8da1; font-size: 11px; font-weight: 400; }
+.photocard-direction-fieldset { display: grid; gap: 9px; margin: 0 0 16px; padding: 0; border: 0; }
+.photocard-direction-fieldset legend { margin-bottom: 9px; color: #e4d2eb; font-size: 12px; font-weight: 700; }
+.photocard-direction-fieldset label { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 9px 13px; border: 1px solid #3a3540; border-radius: 8px; color: #c4bbc9; background: #17151a; cursor: pointer; }
+.photocard-direction-fieldset label.is-selected { border-color: #9378a4; background: #27202d; }
+.photocard-direction-fieldset input { accent-color: #c9a9da; }
+.photocard-direction-fieldset label > span { display: grid; gap: 4px; }
+.photocard-direction-fieldset strong { color: #f0e6f4; font-size: 13px; }
+.photocard-direction-fieldset small { color: #a49aa8; font-size: 11px; }
 
 @media (max-width: 900px) {
   .photocard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

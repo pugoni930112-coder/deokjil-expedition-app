@@ -4,6 +4,7 @@ import './Marketplace.css'
 
 type ListingType = 'photocard_exchange' | 'goods_sale'
 type ItemCondition = '미개봉' | '새상품' | '상태 좋음' | '사용감 있음'
+type ExchangeDirection = 'member_to_do' | 'do_to_member'
 type MarketplaceMedia = { path: string; type: 'image' | 'video' }
 type SelectedMarketplaceMedia = { file: File; previewUrl: string; type: 'image' | 'video' }
 
@@ -14,6 +15,7 @@ const ALLOWED_MARKETPLACE_MEDIA_TYPES = new Set([
   'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif',
   'video/mp4', 'video/webm', 'video/quicktime',
 ])
+const EXO_MEMBERS = ['D.O.', '수호', '찬열', '카이', '세훈', '그 외'] as const
 
 type MarketplacePost = {
   id: string
@@ -37,7 +39,10 @@ type MarketplaceProps = {
 }
 
 const emptyForm = {
-  artistName: '도경수 · EXO',
+  artistName: 'EXO',
+  member: '수호',
+  otherMember: '',
+  exchangeDirection: 'member_to_do' as ExchangeDirection,
   itemName: '',
   desiredItem: '',
   condition: '상태 좋음' as ItemCondition,
@@ -45,6 +50,12 @@ const emptyForm = {
   shippingMode: 'free' as 'free' | 'paid',
   shippingFee: '',
   description: '',
+}
+
+function getWantedPhotocardLabel(artistName: string) {
+  if (artistName.includes('→ 도경수')) return '찾는 도경수 포카'
+  if (artistName.includes('도경수 →')) return '찾는 멤버 포카'
+  return '찾는 포카'
 }
 
 function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps) {
@@ -225,10 +236,15 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
 
     const itemName = form.itemName.trim()
     const desiredItem = form.desiredItem.trim()
+    const memberName = form.member === '그 외' ? form.otherMember.trim() : form.member
     const price = Number(form.price)
     const shippingFee = form.shippingMode === 'free' ? 0 : Number(form.shippingFee)
     if (!itemName || (isExchange && !desiredItem) || (!isExchange && (!Number.isFinite(price) || price <= 0))) {
       setError(isExchange ? '교환할 포카와 원하는 포카를 입력해 주세요.' : '굿즈 이름과 판매 가격을 입력해 주세요.')
+      return
+    }
+    if (isExchange && (!memberName || memberName === 'D.O.')) {
+      setError('도경수와 교환할 다른 멤버를 선택해 주세요.')
       return
     }
     if (!isExchange && form.shippingMode === 'paid' && (!Number.isInteger(shippingFee) || shippingFee <= 0)) {
@@ -262,7 +278,9 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
         .insert({
           user_id: userId,
           listing_type: listingType,
-          artist_name: form.artistName.trim() || '도경수 · EXO',
+          artist_name: isExchange
+            ? `EXO · ${form.exchangeDirection === 'member_to_do' ? `${memberName} → 도경수` : `도경수 → ${memberName}`}`
+            : form.artistName.trim() || 'EXO',
           item_name: itemName,
           desired_item: isExchange ? desiredItem : null,
           item_condition: form.condition,
@@ -392,7 +410,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                 <>
                   <p className="marketplace-condition">상태 · {post.item_condition}</p>
                   {isExchange ? (
-                    <p className="marketplace-desired"><span>찾는 포카</span>{post.desired_item}</p>
+                    <p className="marketplace-desired"><span>{getWantedPhotocardLabel(post.artist_name)}</span>{post.desired_item}</p>
                   ) : (
                     <>
                       <p className="marketplace-price">{(post.price_krw || 0).toLocaleString('ko-KR')}원</p>
@@ -470,7 +488,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
             )}
             <p className="marketplace-condition">상태 · {selectedPost.item_condition || '상태 정보 없음'}</p>
             {isExchange ? (
-              <p className="marketplace-desired"><span>찾는 포카</span>{selectedPost.desired_item || '정보 없음'}</p>
+              <p className="marketplace-desired"><span>{getWantedPhotocardLabel(selectedPost.artist_name)}</span>{selectedPost.desired_item || '정보 없음'}</p>
             ) : (
               <>
                 <p className="marketplace-price">{selectedPost.price_krw != null ? `${selectedPost.price_krw.toLocaleString('ko-KR')}원` : '판매 가격 정보 없음'}</p>
@@ -520,13 +538,45 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
             <form onSubmit={handleSubmit}>
               <div className="marketplace-form-section">
                 <h3>상품 정보</h3>
+                {isExchange ? (
+                  <>
+                    <div className="record-modal-label">
+                      아티스트 / 그룹
+                      <div className="photocard-fixed-group">EXO <span>그룹 고정</span></div>
+                    </div>
+                    <label className="record-modal-label">
+                      교환할 멤버
+                      <select value={form.member} onChange={(event) => setForm({ ...form, member: event.target.value, otherMember: '' })}>
+                        {EXO_MEMBERS.map((member) => <option key={member}>{member}</option>)}
+                      </select>
+                    </label>
+                    {form.member === '그 외' && (
+                      <label className="record-modal-label">
+                        멤버 이름
+                        <input required maxLength={30} value={form.otherMember} onChange={(event) => setForm({ ...form, otherMember: event.target.value })} placeholder="EXO 멤버 이름을 입력해 주세요" />
+                      </label>
+                    )}
+                    <fieldset className="photocard-direction-fieldset">
+                      <legend>교환 방향</legend>
+                      <label className={form.exchangeDirection === 'member_to_do' ? 'is-selected' : ''}>
+                        <input type="radio" name="exchangeDirection" value="member_to_do" checked={form.exchangeDirection === 'member_to_do'} onChange={() => setForm({ ...form, exchangeDirection: 'member_to_do' })} />
+                        <span><strong>멤버 → 도경수</strong><small>선택한 멤버 포카를 보내고 도경수 포카를 찾아요</small></span>
+                      </label>
+                      <label className={form.exchangeDirection === 'do_to_member' ? 'is-selected' : ''}>
+                        <input type="radio" name="exchangeDirection" value="do_to_member" checked={form.exchangeDirection === 'do_to_member'} onChange={() => setForm({ ...form, exchangeDirection: 'do_to_member' })} />
+                        <span><strong>도경수 → 멤버</strong><small>도경수 포카를 보내고 선택한 멤버 포카를 찾아요</small></span>
+                      </label>
+                    </fieldset>
+                  </>
+                ) : (
+                  <label className="record-modal-label">
+                    아티스트 / 그룹
+                    <input maxLength={60} value={form.artistName} onChange={(event) => setForm({ ...form, artistName: event.target.value })} />
+                  </label>
+                )}
                 <label className="record-modal-label">
-                  아티스트 / 그룹
-                  <input maxLength={60} value={form.artistName} onChange={(event) => setForm({ ...form, artistName: event.target.value })} />
-                </label>
-                <label className="record-modal-label">
-                  {isExchange ? '교환할 포카' : '굿즈 이름'}
-                  <input required maxLength={100} value={form.itemName} onChange={(event) => setForm({ ...form, itemName: event.target.value })} placeholder={isExchange ? '예: 시즌그리팅 포카' : '예: 공식 응원봉'} />
+                  {isExchange ? (form.exchangeDirection === 'member_to_do' ? '보낼 포카 정보' : '보낼 도경수 포카 정보') : '굿즈 이름'}
+                  <input required maxLength={100} value={form.itemName} onChange={(event) => setForm({ ...form, itemName: event.target.value })} placeholder={isExchange ? '예: 앨범명, 버전, 특전 등' : '예: 공식 응원봉'} />
                 </label>
                 <label className="record-modal-label">
                   상품 상태
@@ -570,8 +620,8 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                 <h3>{isExchange ? '교환 조건' : '판매 및 배송'}</h3>
                 {isExchange ? (
                   <label className="record-modal-label">
-                    원하는 포카
-                    <input required maxLength={120} value={form.desiredItem} onChange={(event) => setForm({ ...form, desiredItem: event.target.value })} placeholder="찾고 있는 포카를 적어주세요" />
+                    {form.exchangeDirection === 'member_to_do' ? '찾는 도경수 포카 정보' : '찾는 멤버 포카 정보'}
+                    <input required maxLength={120} value={form.desiredItem} onChange={(event) => setForm({ ...form, desiredItem: event.target.value })} placeholder="예: 앨범명, 버전, 특전 등" />
                   </label>
                 ) : (
                   <>
