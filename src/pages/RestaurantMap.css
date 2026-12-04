@@ -73,9 +73,8 @@
   max-width: 1180px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(275px, 0.8fr);
-  align-items: start;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
 }
 
 .restaurant-map-main,
@@ -93,8 +92,8 @@
 
 .restaurant-map-canvas {
   width: 100%;
-  height: min(65vh, 610px);
-  min-height: 430px;
+  height: min(72vh, 700px);
+  min-height: 520px;
   position: relative;
   background: #1d2023;
 }
@@ -300,11 +299,9 @@
 }
 
 .restaurant-map-sidebar {
-  max-height: min(65vh, 610px);
-  min-height: 430px;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
+  min-height: 0;
+  padding: 24px;
+  display: block;
 }
 
 .restaurant-list-heading {
@@ -347,10 +344,10 @@
 }
 
 .restaurant-list {
-  flex: 1;
-  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
   margin-top: 12px;
-  overflow-y: auto;
+  gap: 10px;
 }
 
 .restaurant-list-card {
@@ -359,10 +356,11 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 7px;
-  padding: 14px 2px;
-  border: 0;
-  border-bottom: 1px solid #303438;
-  background: transparent;
+  min-height: 112px;
+  padding: 15px;
+  border: 1px solid #303438;
+  border-radius: 5px;
+  background: #191c1f;
   color: #f3f4f5;
   text-align: left;
   cursor: pointer;
@@ -370,8 +368,8 @@
 
 .restaurant-list-card:hover,
 .restaurant-list-card.is-selected {
-  padding-left: 10px;
-  background: #1d2023;
+  border-color: #81745a;
+  background: #211f1a;
 }
 
 .restaurant-category {
@@ -392,10 +390,10 @@
 
 .restaurant-sidebar-history,
 .restaurant-duplicate-history {
-  max-height: 260px;
-  margin-top: 14px;
-  padding: 12px;
-  overflow-y: auto;
+  max-height: none;
+  margin-top: 22px;
+  padding: 20px;
+  overflow: visible;
   border: 1px solid #33383d;
   border-radius: 4px;
   background: #191c1f;
@@ -709,14 +707,10 @@
   }
 
   .restaurant-map-canvas {
-    height: 52vh;
-    min-height: 350px;
+    height: 58vh;
+    min-height: 420px;
   }
 
-  .restaurant-map-sidebar {
-    max-height: none;
-    min-height: 260px;
-  }
 }
 
 @media (max-width: 500px) {
@@ -747,8 +741,8 @@
   }
 
   .restaurant-map-canvas {
-    height: 380px;
-    min-height: 0;
+    height: 56vh;
+    min-height: 360px;
   }
 
   .restaurant-place-search {
