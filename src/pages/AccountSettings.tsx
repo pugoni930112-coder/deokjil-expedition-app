@@ -117,7 +117,10 @@ function AccountSettings({ session }: { session: Session }) {
   return (
     <section className="account-page">
       <div className="account-card">
-        <span className="section-label">ACCOUNT SETTINGS</span>
+        <div className="account-card-header">
+          <span className="section-label">ACCOUNT SETTINGS</span>
+          <Link className="account-close" to="/" aria-label="내 정보 변경 닫기">×</Link>
+        </div>
         <h1>내 정보 변경</h1>
         <p className="account-description">계정 정보와 비밀번호를 관리할 수 있어요.</p>
 

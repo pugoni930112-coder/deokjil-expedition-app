@@ -7,6 +7,7 @@
 }
 
 .account-card {
+  position: relative;
   width: min(100%, 560px);
   height: fit-content;
   padding: 34px;
@@ -14,6 +15,37 @@
   border-radius: 10px;
   background: #141516;
   box-shadow: 0 22px 70px rgba(0, 0, 0, 0.4);
+}
+
+.account-card-header {
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 44px;
+}
+
+.account-close {
+  position: absolute;
+  top: 22px;
+  right: 22px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #666;
+  border-radius: 50%;
+  color: #eee;
+  font-size: 25px;
+  line-height: 1;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.account-close:hover,
+.account-close:focus-visible {
+  border-color: #eee;
+  background: #eee;
+  color: #090909;
 }
 
 .account-card h1 {
