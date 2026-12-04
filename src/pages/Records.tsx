@@ -33,7 +33,7 @@ type RecordsProps = {
 
 const initialRecords: RecordItem[] = [
   {
-    category: '콘서트',
+    category: 'EXO 팬미팅',
     title: 'EXO 팬미팅',
     subtitle: 'TOGETHER AGAIN',
     date: '2026.10.25',
@@ -60,7 +60,7 @@ const initialRecords: RecordItem[] = [
     icon: '♡',
   },
   {
-    category: '콘서트',
+    category: 'EXO 콘서트',
     title: 'EXO 콘서트',
     subtitle: 'EXIST',
     date: '2026.07.12',
@@ -78,7 +78,7 @@ const initialRecords: RecordItem[] = [
     icon: '✧',
   },
   {
-    category: '기타',
+    category: '그 외 (팬싸인회, 행사 등)',
     title: 'EXO 콘서트 준비',
     subtitle: 'OUR PREPARATION',
     date: '2026.06.01',
@@ -88,7 +88,17 @@ const initialRecords: RecordItem[] = [
   },
 ]
 
-const categories = ['전체', '콘서트', '무대인사', '팝업스토어', '기타']
+const categories = [
+  '전체',
+  '도경수 콘서트',
+  '도경수 팬미팅',
+  'EXO 콘서트',
+  'EXO 팬미팅',
+  '기타 (생일파티 등)',
+  '무대인사',
+  '팝업스토어',
+  '그 외 (팬싸인회, 행사 등)',
+]
 
 function Records({ userId, onRequireSignIn }: RecordsProps) {
   const [selectedCategory, setSelectedCategory] = useState('전체')
@@ -100,7 +110,7 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
   const [saveError, setSaveError] = useState('')
 
   const [title, setTitle] = useState('')
-  const [category, setCategory] = useState('콘서트')
+  const [category, setCategory] = useState('도경수 콘서트')
   const [date, setDate] = useState('')
   const [place, setPlace] = useState('')
   const [review, setReview] = useState('')
@@ -149,7 +159,7 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
           date: record.event_date.replaceAll('-', '.'),
           place: record.place,
           review: record.review,
-          icon: record.category === '무대인사' ? '✧' : record.category === '기타' ? '♡' : '✦',
+          icon: record.category === '무대인사' ? '✧' : record.category.startsWith('기타') ? '♡' : '✦',
           image,
         }
       }))
@@ -234,13 +244,13 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
         date: data.event_date.replaceAll('-', '.'),
         place: data.place,
         review: data.review,
-        icon: data.category === '무대인사' ? '✧' : data.category === '기타' ? '♡' : '✦',
+        icon: data.category === '무대인사' ? '✧' : data.category.startsWith('기타') ? '♡' : '✦',
         image: savedImage,
       }
 
       setRecords((previous) => [newRecord, ...previous])
       setTitle('')
-      setCategory('콘서트')
+      setCategory('도경수 콘서트')
       setDate('')
       setPlace('')
       setReview('')
@@ -350,10 +360,7 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
   value={category}
   onChange={(event) => setCategory(event.target.value)}
 >
-  <option>콘서트</option>
-  <option>무대인사</option>
-  <option>팝업스토어</option>
-  <option>기타</option>
+  {categories.slice(1).map((item) => <option key={item}>{item}</option>)}
 </select>
       </label>
 
@@ -416,7 +423,7 @@ function Records({ userId, onRequireSignIn }: RecordsProps) {
           <span className="section-label">OUR EXPEDITION RECORDS</span>
           <h1>우리의 원정 기록</h1>
           <p>
-            콘서트, 무대인사, 팝업스토어까지
+            도경수와 EXO 콘서트·팬미팅, 무대인사와 팝업스토어까지
             <br />
             도경수와 함께한 모든 순간을 기록하는 공간이에요.
           </p>
