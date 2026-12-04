@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase'
 import './Marketplace.css'
 
@@ -60,7 +60,42 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
   const [isLoadingPostDetails, setIsLoadingPostDetails] = useState(false)
   const [postDetailsError, setPostDetailsError] = useState('')
   const [purchaseNotice, setPurchaseNotice] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'reserved'>('all')
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false)
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([])
   const previewUrls = useRef(new Set<string>())
+
+  useEffect(() => {
+    if (!isExchange) return
+    try {
+      const stored = window.localStorage.getItem(`photocard-favorites:${userId || 'guest'}`)
+      setFavoriteIds(stored ? JSON.parse(stored) as string[] : [])
+    } catch {
+      setFavoriteIds([])
+    }
+  }, [isExchange, userId])
+
+  const visiblePosts = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase('ko-KR')
+    return posts.filter((post) => {
+      const matchesQuery = !query || [post.artist_name, post.item_name, post.desired_item || '']
+        .some((value) => value.toLocaleLowerCase('ko-KR').includes(query))
+      const matchesStatus = statusFilter === 'all' || post.status === statusFilter
+      const matchesFavorite = !showFavoritesOnly || favoriteIds.includes(post.id)
+      return matchesQuery && matchesStatus && matchesFavorite
+    })
+  }, [favoriteIds, posts, searchQuery, showFavoritesOnly, statusFilter])
+
+  const toggleFavorite = (postId: string) => {
+    setFavoriteIds((current) => {
+      const next = current.includes(postId) ? current.filter((id) => id !== postId) : [...current, postId]
+      try {
+        window.localStorage.setItem(`photocard-favorites:${userId || 'guest'}`, JSON.stringify(next))
+      } catch { /* Favorites remain available for this page session if storage is disabled. */ }
+      return next
+    })
+  }
 
   useEffect(() => () => {
     previewUrls.current.forEach((url) => URL.revokeObjectURL(url))
@@ -212,16 +247,14 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     }
 
     try {
-      if (!isExchange) {
-        for (const item of selectedMedia) {
-          const path = `${userId}/${crypto.randomUUID()}.${extensionByType[item.file.type]}`
-          const { error: uploadError } = await client.storage
-            .from(MARKETPLACE_MEDIA_BUCKET)
-            .upload(path, item.file, { contentType: item.file.type, upsert: false })
-          if (uploadError) throw uploadError
-          uploadedPaths.push(path)
-          uploadedMedia.push({ path, type: item.type })
-        }
+      for (const item of selectedMedia) {
+        const path = `${userId}/${crypto.randomUUID()}.${extensionByType[item.file.type]}`
+        const { error: uploadError } = await client.storage
+          .from(MARKETPLACE_MEDIA_BUCKET)
+          .upload(path, item.file, { contentType: item.file.type, upsert: false })
+        if (uploadError) throw uploadError
+        uploadedPaths.push(path)
+        uploadedMedia.push({ path, type: item.type })
       }
 
       const { error: saveError } = await client
@@ -235,7 +268,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
           item_condition: form.condition,
           price_krw: isExchange ? null : price,
           shipping_fee_krw: isExchange ? null : shippingFee,
-          media: isExchange ? [] : uploadedMedia,
+          media: uploadedMedia,
           description: form.description.trim(),
         })
       if (saveError) throw saveError
@@ -259,18 +292,44 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
   }
 
   return (
-    <section className="marketplace-page">
+    <section className={`marketplace-page${isExchange ? ' marketplace-exchange-page' : ''}`}>
       <div className="marketplace-heading">
         <span className="section-label">FAN MARKET</span>
         <h1>{isExchange ? '포카 교환' : '굿즈 판매'}</h1>
-        <p>{isExchange ? '서로 찾는 포카를 확인하고 교환 글을 올려보세요.' : '소장한 굿즈를 소개하고 판매 글을 올려보세요.'}</p>
+        <p>{isExchange ? '내가 가진 포카와 찾는 포카를 등록하고, 마음에 맞는 교환 상대를 찾아보세요.' : '소장한 굿즈를 소개하고 판매 글을 올려보세요.'}</p>
       </div>
 
+      {isExchange && (
+        <section className="photocard-discovery" aria-label="포토카드 찾기">
+          <div className="photocard-discovery-copy">
+            <span>FIND YOUR PHOTOCARD</span>
+            <h2>찾던 포카, 여기서 찾아봐요</h2>
+            <p>멤버 이름이나 포카 이름으로 검색해 보세요.</p>
+          </div>
+          <label className="photocard-search">
+            <span aria-hidden="true">⌕</span>
+            <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="멤버명, 앨범명, 포카 이름 검색" aria-label="포토카드 검색" />
+          </label>
+        </section>
+      )}
+
       <div className="marketplace-toolbar">
+        {isExchange && <span className="photocard-result-count">포카 매물 <strong>{visiblePosts.length}</strong></span>}
         <button className="marketplace-create-button" type="button" onClick={handleCreateClick}>
-          {userId ? '+ 글쓰기' : '로그인 후 글쓰기'}
+          {userId ? (isExchange ? '+ 내 포카 등록' : '+ 글쓰기') : '로그인 후 글쓰기'}
         </button>
       </div>
+
+      {isExchange && (
+        <div className="photocard-filter-bar" aria-label="포카 매물 필터">
+          <div className="photocard-status-filters">
+            {([{ key: 'all', label: '전체 매물' }, { key: 'open', label: '교환 가능' }, { key: 'reserved', label: '대화 중' }] as const).map(({ key, label }) => (
+              <button key={key} type="button" className={statusFilter === key ? 'is-active' : ''} aria-pressed={statusFilter === key} onClick={() => setStatusFilter(key)}>{label}</button>
+            ))}
+          </div>
+          <button className={`photocard-favorites-toggle${showFavoritesOnly ? ' is-active' : ''}`} type="button" aria-pressed={showFavoritesOnly} onClick={() => setShowFavoritesOnly((value) => !value)}>♡ 찜한 포카</button>
+        </div>
+      )}
 
       {!isSupabaseConfigured() && (
         <p className="marketplace-connection-note">
@@ -287,25 +346,26 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
 
       {isLoading ? (
         <p className="marketplace-empty">게시글을 불러오는 중이에요…</p>
-      ) : posts.length === 0 ? (
+      ) : visiblePosts.length === 0 ? (
         <div className="marketplace-empty">
           <span aria-hidden="true">{isExchange ? '♡' : '✦'}</span>
-          <h2>아직 등록된 글이 없어요</h2>
-          <p>{isExchange ? '첫 교환 글을 올려 팬 마켓을 시작해 주세요.' : '첫 굿즈 판매 글을 올려보세요.'}</p>
+          <h2>{posts.length > 0 ? '조건에 맞는 포카가 없어요' : '아직 등록된 글이 없어요'}</h2>
+          <p>{isExchange ? (posts.length > 0 ? '검색어나 필터를 바꾸거나, 첫 교환 글을 올려보세요.' : '내 포카를 등록해 첫 교환을 시작해 보세요.') : '첫 굿즈 판매 글을 올려보세요.'}</p>
         </div>
       ) : (
-        <div className="marketplace-grid">
-          {posts.map((post) => (
+        <div className={`marketplace-grid${isExchange ? ' photocard-grid' : ''}`}>
+          {visiblePosts.map((post) => (
             <article className="marketplace-card" key={post.id}>
               <div className="marketplace-card-topline">
                 <span className="marketplace-status">
                   {post.status === 'reserved' ? '예약중' : post.status === 'completed' ? '거래 완료' : isExchange ? '교환 가능' : '판매 중'}
                 </span>
                 <time dateTime={post.created_at}>{new Date(post.created_at).toLocaleDateString('ko-KR')}</time>
+                {isExchange && <button className={`photocard-favorite${favoriteIds.includes(post.id) ? ' is-favorite' : ''}`} type="button" aria-label={favoriteIds.includes(post.id) ? '찜 해제' : '포카 찜하기'} aria-pressed={favoriteIds.includes(post.id)} onClick={() => toggleFavorite(post.id)}>{favoriteIds.includes(post.id) ? '♥' : '♡'}</button>}
               </div>
               <span className="marketplace-artist">{post.artist_name}</span>
               <h2><button className="marketplace-title-button" type="button" onClick={() => handleOpenPost(post)}>{post.item_name}</button></h2>
-              {!isExchange && post.media && post.media.length > 0 && (
+              {post.media && post.media.length > 0 && (
                 <div className="marketplace-card-media" aria-label="상품 사진과 영상">
                   {post.media.map((item, index) => {
                     const { data } = getSupabaseClient().storage.from(MARKETPLACE_MEDIA_BUCKET).getPublicUrl(item.path)
@@ -320,6 +380,12 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                     )
                   })}
                 </div>
+              )}
+              {isExchange && (!post.media || post.media.length === 0) && (
+                <button className="photocard-image-placeholder" type="button" onClick={() => handleOpenPost(post)} aria-label={`${post.item_name} 상세 보기`}>
+                  <span aria-hidden="true">✦</span>
+                  <span>포카 사진을 확인해 보세요</span>
+                </button>
               )}
               <button className="marketplace-details-button" type="button" onClick={() => handleOpenPost(post)}>상품 자세히 보기 <span aria-hidden="true">→</span></button>
               {userId ? (
@@ -471,36 +537,34 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                     <option>사용감 있음</option>
                   </select>
                 </label>
-                {!isExchange && (
-                  <div className="marketplace-media-upload">
-                    <label className="record-modal-label">
-                      상품 사진 / 영상
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime"
-                        multiple
-                        disabled={isSaving || selectedMedia.length >= MAX_MARKETPLACE_MEDIA_COUNT}
-                        onChange={handleMediaSelection}
-                      />
-                    </label>
-                    <p className="marketplace-form-hint">사진과 영상 합쳐 최대 5개, 파일당 25MB까지 첨부할 수 있어요. 등록하면 상품 페이지에서 공개됩니다.</p>
-                    {selectedMedia.length > 0 && (
-                      <div className="marketplace-media-previews">
-                        {selectedMedia.map((item, index) => (
-                          <div className="marketplace-media-preview" key={item.previewUrl}>
-                            {item.type === 'video' ? (
-                              <video src={item.previewUrl} controls preload="metadata" aria-label={`선택한 상품 영상 ${index + 1}`} />
-                            ) : (
-                              <img src={item.previewUrl} alt={`선택한 상품 사진 ${index + 1}`} />
-                            )}
-                            <button type="button" disabled={isSaving} onClick={() => removeSelectedMedia(index)} aria-label={`첨부 ${index + 1} 삭제`}>×</button>
-                            <span>{item.type === 'video' ? '영상' : '사진'}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
+                <div className="marketplace-media-upload">
+                  <label className="record-modal-label">
+                    {isExchange ? '포카 사진 / 인증 영상' : '상품 사진 / 영상'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime"
+                      multiple
+                      disabled={isSaving || selectedMedia.length >= MAX_MARKETPLACE_MEDIA_COUNT}
+                      onChange={handleMediaSelection}
+                    />
+                  </label>
+                  <p className="marketplace-form-hint">사진과 영상 합쳐 최대 5개, 파일당 25MB까지 첨부할 수 있어요. {isExchange ? '실물 상태를 잘 보여주는 사진을 올려주세요.' : '등록하면 상품 페이지에서 공개됩니다.'}</p>
+                  {selectedMedia.length > 0 && (
+                    <div className="marketplace-media-previews">
+                      {selectedMedia.map((item, index) => (
+                        <div className="marketplace-media-preview" key={item.previewUrl}>
+                          {item.type === 'video' ? (
+                            <video src={item.previewUrl} controls preload="metadata" aria-label={`선택한 상품 영상 ${index + 1}`} />
+                          ) : (
+                            <img src={item.previewUrl} alt={`선택한 상품 사진 ${index + 1}`} />
+                          )}
+                          <button type="button" disabled={isSaving} onClick={() => removeSelectedMedia(index)} aria-label={`첨부 ${index + 1} 삭제`}>×</button>
+                          <span>{item.type === 'video' ? '영상' : '사진'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
               <div className="marketplace-form-section">
                 <h3>{isExchange ? '교환 조건' : '판매 및 배송'}</h3>
