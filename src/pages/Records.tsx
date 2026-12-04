@@ -73,6 +73,7 @@ function readVideoDuration(file: File) {
 
 function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
   const [selectedCategory, setSelectedCategory] = useState('전체')
+  const [currentPage, setCurrentPage] = useState(1)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [selectedRecord, setSelectedRecord] = useState<RecordItem | null>(null)
   const [recordComments, setRecordComments] = useState<Array<{ id: string; author_nickname: string; content: string; created_at: string }>>([])
@@ -204,6 +205,10 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
     selectedCategory === '전체'
       ? records
       : records.filter((record) => record.category === selectedCategory)
+  const pageSize = 6
+  const pageCount = Math.ceil(filteredRecords.length / pageSize)
+  const visiblePage = Math.min(currentPage, Math.max(pageCount, 1))
+  const pageRecords = filteredRecords.slice((visiblePage - 1) * pageSize, visiblePage * pageSize)
 
   const updateRecordEngagement = (recordId: string, likeCount: number, commentCount?: number) => {
     setRecords((current) => current.map((record) => record.id === recordId
@@ -356,6 +361,7 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
       }
 
       setRecords((previous) => [newRecord, ...previous])
+      setCurrentPage(1)
       setTitle('')
       setCategory('도경수 콘서트')
       setDate('')
@@ -406,7 +412,7 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
                     ? 'record-filter active'
                     : 'record-filter'
                 }
-                onClick={() => setSelectedCategory(category)}
+                onClick={() => { setSelectedCategory(category); setCurrentPage(1) }}
               >
                 {category}
               </button>
@@ -506,7 +512,7 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
         {isLoadingRecords && <p className="records-status">저장된 원정 기록을 불러오는 중…</p>}
 
         <div className="records-list-heading">
-          <span>총 {filteredRecords.length}개의 기록</span>
+          <span>총 {filteredRecords.length}개의 기록{filteredRecords.length > 0 && ` · ${((visiblePage - 1) * pageSize) + 1}–${Math.min(visiblePage * pageSize, filteredRecords.length)}번째`}</span>
           <span className="records-sort">최신순　⌄</span>
         </div>
 
@@ -519,7 +525,7 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
           </div>
         ) : (
         <div className="records-grid">
-          {filteredRecords.map((record, index) => (
+          {pageRecords.map((record, index) => (
             <article
               className="record-card"
               key={record.id || `${record.title}-${index}`}
@@ -565,6 +571,16 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
             </article>
           ))}
         </div>
+        )}
+
+        {pageCount > 1 && (
+          <nav className="records-pagination" aria-label="원정 기록 페이지">
+            <button type="button" disabled={visiblePage === 1} onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} aria-label="이전 페이지">‹</button>
+            {Array.from({ length: pageCount }, (_, index) => index + 1).map((page) => (
+              <button key={page} type="button" className={visiblePage === page ? 'is-current' : ''} aria-current={visiblePage === page ? 'page' : undefined} onClick={() => setCurrentPage(page)}>{page}</button>
+            ))}
+            <button type="button" disabled={visiblePage === pageCount} onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))} aria-label="다음 페이지">›</button>
+          </nav>
         )}
       </section>
 

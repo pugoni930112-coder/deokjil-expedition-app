@@ -543,6 +543,11 @@
 .records-empty-state > span { color: #c7cbd1; font-size: 32px; }
 .records-empty-state h2 { margin: 0; font-size: 18px; }
 .records-empty-state p { margin: 0 0 8px; color: #9999a7; font-size: 13px; }
+.records-pagination { display: flex; justify-content: center; align-items: center; gap: 7px; margin: 32px 0 0; }
+.records-pagination button { min-width: 38px; height: 38px; padding: 0 10px; border: 1px solid #41414c; border-radius: 8px; color: #c8c8d2; background: #15151d; font: inherit; font-size: 13px; cursor: pointer; }
+.records-pagination button:hover:not(:disabled) { border-color: #a99acb; color: #fff; }
+.records-pagination button.is-current { border-color: #c7cbd1; color: #111217; background: #c7cbd1; font-weight: 800; }
+.records-pagination button:disabled { opacity: .38; cursor: not-allowed; }
 .record-detail-overlay { z-index: 1200; }
 .record-detail-modal { width: min(720px, 100%); max-height: 90vh; overflow-y: auto; }
 .record-detail-modal .record-modal-header h2 { margin-bottom: 7px; }
