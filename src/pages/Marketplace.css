@@ -484,6 +484,7 @@
   font-size: 14px;
   font-weight: 800;
   cursor: pointer;
+  text-decoration: none;
 }
 
 .marketplace-purchase-button:not(:disabled):hover {
@@ -495,6 +496,7 @@
   color: #b8b8b8;
   cursor: not-allowed;
 }
+.marketplace-purchase-button[aria-disabled="true"] { background: #393939; color: #b8b8b8; cursor: not-allowed; }
 
 .marketplace-purchase-button span {
   font-size: 14px;
