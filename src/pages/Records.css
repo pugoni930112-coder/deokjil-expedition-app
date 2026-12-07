@@ -567,6 +567,13 @@
 .record-comment strong { color: #dedee6; font-size: 12px; }
 .record-comment time { color: #858591; font-size: 10px; }
 .record-comment p { grid-column: 1 / -1; margin: 0; color: #c4c4ce; font-size: 13px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.record-comment-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 7px; }
+.record-comment-actions button, .record-comment-edit button { padding: 5px 9px; border: 1px solid #545460; border-radius: 6px; color: #d6d6df; background: transparent; font: inherit; font-size: 11px; cursor: pointer; }
+.record-comment-actions .record-comment-delete { color: #e7aaaa; border-color: #704747; }
+.record-comment-edit { grid-column: 1 / -1; display: grid; gap: 8px; }
+.record-comment-edit textarea { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid #484852; border-radius: 7px; color: #f0f0f5; background: #202127; font: inherit; font-size: 13px; resize: vertical; }
+.record-comment-edit > div { display: flex; justify-content: flex-end; gap: 7px; }
+.record-comment-edit > div button:last-child { color: #15151a; background: #d8d8e0; font-weight: 700; }
 .record-comment-form { display: grid; justify-items: end; gap: 9px; margin-top: 14px; }
 .record-comment-form textarea { box-sizing: border-box; width: 100%; padding: 11px 12px; border: 1px solid #484852; border-radius: 7px; outline: 0; color: #f0f0f5; background: #202127; font: inherit; font-size: 13px; resize: vertical; }
 .record-comment-form textarea:focus { border-color: #a99acb; }

@@ -79,12 +79,15 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
   const [currentPage, setCurrentPage] = useState(1)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [selectedRecord, setSelectedRecord] = useState<RecordItem | null>(null)
-  const [recordComments, setRecordComments] = useState<Array<{ id: string; author_nickname: string; content: string; created_at: string }>>([])
+  const [recordComments, setRecordComments] = useState<Array<{ id: string; author_nickname: string; content: string; created_at: string; is_owner: boolean }>>([])
   const [likedRecordIds, setLikedRecordIds] = useState<string[]>([])
   const [commentDraft, setCommentDraft] = useState('')
   const [detailError, setDetailError] = useState('')
   const [isLoadingComments, setIsLoadingComments] = useState(false)
   const [isSavingComment, setIsSavingComment] = useState(false)
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
+  const [editingCommentDraft, setEditingCommentDraft] = useState('')
+  const [busyCommentId, setBusyCommentId] = useState<string | null>(null)
   const [selectedMedia, setSelectedMedia] = useState<{ file: File; previewUrl: string; type: 'image' | 'video' } | null>(null)
   const [records, setRecords] = useState<RecordItem[]>([])
   const [isLoadingRecords, setIsLoadingRecords] = useState(true)
@@ -245,13 +248,44 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
     if (!record.id) return
     setIsLoadingComments(true)
     const { data, error } = await getSupabaseClient()
-      .from('expedition_record_comments')
-      .select('id, author_nickname, content, created_at')
+      .from('expedition_record_comments_public')
+      .select('id, author_nickname, content, created_at, is_owner')
       .eq('record_id', record.id)
       .order('created_at', { ascending: true })
     if (error) setDetailError(`댓글을 불러오지 못했어요: ${error.message}`)
     else setRecordComments(data || [])
     setIsLoadingComments(false)
+  }
+
+  const handleSaveRecordComment = async (commentId: string) => {
+    const content = editingCommentDraft.trim()
+    if (!userId || !content || content.length > 1000) return
+    setBusyCommentId(commentId)
+    const { data, error } = await getSupabaseClient().from('expedition_record_comments')
+      .update({ content }).eq('id', commentId).select('id').maybeSingle()
+    if (error || !data) setDetailError('댓글을 수정하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    else {
+      setRecordComments((current) => current.map((comment) => comment.id === commentId ? { ...comment, content } : comment))
+      setEditingCommentId(null)
+      setEditingCommentDraft('')
+    }
+    setBusyCommentId(null)
+  }
+
+  const handleDeleteRecordComment = async (commentId: string) => {
+    if (!userId || !window.confirm('이 댓글을 삭제할까요?')) return
+    setBusyCommentId(commentId)
+    const { data, error } = await getSupabaseClient().from('expedition_record_comments')
+      .delete().eq('id', commentId).select('id').maybeSingle()
+    if (error || !data) setDetailError('댓글을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    else {
+      setRecordComments((current) => current.filter((comment) => comment.id !== commentId))
+      if (selectedRecord?.id) {
+        setSelectedRecord((current) => current ? { ...current, commentCount: Math.max(0, (current.commentCount || 0) - 1) } : current)
+        await refreshRecordEngagement(selectedRecord.id)
+      }
+    }
+    setBusyCommentId(null)
   }
 
   const handleToggleLike = async (event: MouseEvent<HTMLButtonElement>, record: RecordItem) => {
@@ -697,7 +731,8 @@ function Records({ userId, userNickname, onRequireSignIn }: RecordsProps) {
                 <article className="record-comment" key={comment.id}>
                   <strong>{comment.author_nickname}</strong>
                   <time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString('ko-KR')}</time>
-                  <p>{comment.content}</p>
+                  {comment.is_owner && editingCommentId !== comment.id && <div className="record-comment-actions"><button type="button" onClick={() => { setEditingCommentId(comment.id); setEditingCommentDraft(comment.content); setDetailError('') }}>수정</button><button type="button" className="record-comment-delete" disabled={busyCommentId === comment.id} onClick={() => void handleDeleteRecordComment(comment.id)}>{busyCommentId === comment.id ? '처리 중…' : '삭제'}</button></div>}
+                  {editingCommentId === comment.id ? <div className="record-comment-edit"><textarea value={editingCommentDraft} onChange={(event) => setEditingCommentDraft(event.target.value)} maxLength={1000} rows={3} aria-label="댓글 수정" /><div><button type="button" disabled={busyCommentId === comment.id} onClick={() => { setEditingCommentId(null); setEditingCommentDraft('') }}>취소</button><button type="button" disabled={!editingCommentDraft.trim() || busyCommentId === comment.id} onClick={() => void handleSaveRecordComment(comment.id)}>{busyCommentId === comment.id ? '저장 중…' : '저장'}</button></div></div> : <p>{comment.content}</p>}
                 </article>
               ))}
               <form className="record-comment-form" onSubmit={handleSubmitComment}>

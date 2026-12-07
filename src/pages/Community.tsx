@@ -17,6 +17,7 @@ type CommunityPost = {
   attachments?: CommunityAttachment[] | null
   is_owner?: boolean
 }
+type CommunityComment = { id: string; post_id: string; author_nickname: string; content: string; created_at: string; is_owner: boolean }
 
 type CommunityProps = {
   userId?: string
@@ -42,6 +43,13 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
   const [content, setContent] = useState('')
   const [category, setCategory] = useState<CommunityCategory>('정보')
   const [selectedPost, setSelectedPost] = useState<CommunityPost | null>(null)
+  const [comments, setComments] = useState<CommunityComment[]>([])
+  const [commentDraft, setCommentDraft] = useState('')
+  const [isLoadingComments, setIsLoadingComments] = useState(false)
+  const [isSavingComment, setIsSavingComment] = useState(false)
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
+  const [editingCommentDraft, setEditingCommentDraft] = useState('')
+  const [busyCommentId, setBusyCommentId] = useState<string | null>(null)
   const [detailAttachments, setDetailAttachments] = useState<CommunityAttachment[]>([])
   const [previewImage, setPreviewImage] = useState<{ url: string; name: string } | null>(null)
   const [selectedFiles, setSelectedFiles] = useState<SelectedAttachment[]>([])
@@ -289,7 +297,20 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
   const openPost = async (post: CommunityPost) => {
     const requestId = ++detailRequest.current
     setSelectedPost(post)
+    setComments([])
+    setCommentDraft('')
+    setEditingCommentId(null)
     setIsComposerOpen(false)
+    setIsLoadingComments(true)
+    const { data: commentData, error: commentsError } = await getSupabaseClient()
+      .from('fan_community_post_comments_public')
+      .select('id, post_id, author_nickname, content, created_at, is_owner')
+      .eq('post_id', post.id).order('created_at', { ascending: true })
+    if (requestId === detailRequest.current) {
+      setComments(commentData || [])
+      setIsLoadingComments(false)
+      if (commentsError) setError(`댓글을 불러오지 못했어요: ${commentsError.message}`)
+    }
     const attachments = post.attachments || []
     setDetailAttachments(attachments)
     if (!attachments.length) return
@@ -299,6 +320,51 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
       return { ...attachment, url: signError ? undefined : data?.signedUrl, loadFailed: Boolean(signError) }
     }))
     if (requestId === detailRequest.current) setDetailAttachments(withUrls)
+  }
+
+  const handleSubmitComment = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const normalized = commentDraft.trim()
+    if (!selectedPost || !normalized || normalized.length > 1000) return
+    if (!userId) { onRequireSignIn(); return }
+    setIsSavingComment(true)
+    setError('')
+    const { error: saveError } = await getSupabaseClient().from('fan_community_post_comments')
+      .insert({ post_id: selectedPost.id, content: normalized })
+    if (saveError) setError(`댓글을 등록하지 못했어요: ${saveError.message}`)
+    else {
+      setCommentDraft('')
+      const { data } = await getSupabaseClient().from('fan_community_post_comments_public')
+        .select('id, post_id, author_nickname, content, created_at, is_owner')
+        .eq('post_id', selectedPost.id).order('created_at', { ascending: true })
+      setComments(data || [])
+    }
+    setIsSavingComment(false)
+  }
+
+  const handleSaveComment = async (commentId: string) => {
+    const normalized = editingCommentDraft.trim()
+    if (!userId || !normalized || normalized.length > 1000) return
+    setBusyCommentId(commentId)
+    const { data, error: saveError } = await getSupabaseClient().from('fan_community_post_comments')
+      .update({ content: normalized }).eq('id', commentId).select('id').maybeSingle()
+    if (saveError || !data) setError('댓글을 수정하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    else {
+      setComments((current) => current.map((comment) => comment.id === commentId ? { ...comment, content: normalized } : comment))
+      setEditingCommentId(null)
+      setEditingCommentDraft('')
+    }
+    setBusyCommentId(null)
+  }
+
+  const handleDeleteComment = async (commentId: string) => {
+    if (!userId || !window.confirm('이 댓글을 삭제할까요?')) return
+    setBusyCommentId(commentId)
+    const { data, error: deleteError } = await getSupabaseClient().from('fan_community_post_comments')
+      .delete().eq('id', commentId).select('id').maybeSingle()
+    if (deleteError || !data) setError('댓글을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    else setComments((current) => current.filter((comment) => comment.id !== commentId))
+    setBusyCommentId(null)
   }
 
   return (
@@ -410,6 +476,20 @@ function Community({ userId, onRequireSignIn }: CommunityProps) {
                 </div>
               </div>
             )}
+            <section className="community-comments" aria-labelledby="community-comments-title">
+              <h3 id="community-comments-title">댓글 {comments.length.toLocaleString('ko-KR')}</h3>
+              {isLoadingComments ? <p className="community-comments-empty">댓글을 불러오는 중이에요…</p> : comments.length === 0 ? <p className="community-comments-empty">첫 댓글을 남겨보세요.</p> : comments.map((comment) => (
+                <article className="community-comment" key={comment.id}>
+                  <strong>{comment.author_nickname}</strong><time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString('ko-KR')}</time>
+                  {comment.is_owner && editingCommentId !== comment.id && <div className="community-comment-actions"><button type="button" onClick={() => { setEditingCommentId(comment.id); setEditingCommentDraft(comment.content); setError('') }}>수정</button><button type="button" className="community-comment-delete" disabled={busyCommentId === comment.id} onClick={() => void handleDeleteComment(comment.id)}>{busyCommentId === comment.id ? '처리 중…' : '삭제'}</button></div>}
+                  {editingCommentId === comment.id ? <div className="community-comment-edit"><textarea value={editingCommentDraft} onChange={(event) => setEditingCommentDraft(event.target.value)} maxLength={1000} rows={3} aria-label="댓글 수정" /><div><button type="button" disabled={busyCommentId === comment.id} onClick={() => { setEditingCommentId(null); setEditingCommentDraft('') }}>취소</button><button type="button" disabled={!editingCommentDraft.trim() || busyCommentId === comment.id} onClick={() => void handleSaveComment(comment.id)}>{busyCommentId === comment.id ? '저장 중…' : '저장'}</button></div></div> : <p>{comment.content}</p>}
+                </article>
+              ))}
+              <form className="community-comment-form" onSubmit={handleSubmitComment}>
+                <textarea value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} maxLength={1000} rows={3} placeholder={userId ? '댓글을 남겨주세요.' : '댓글을 남기려면 로그인해 주세요.'} aria-label="댓글 내용" />
+                <button type="submit" disabled={!commentDraft.trim() || isSavingComment}>{isSavingComment ? '등록 중…' : '댓글 등록'}</button>
+              </form>
+            </section>
           </article>
         ) : isLoading ? (
           <div className="community-empty">게시글을 불러오는 중이에요…</div>
