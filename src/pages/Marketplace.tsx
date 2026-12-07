@@ -56,14 +56,28 @@ const emptyForm = {
   description: '',
 }
 
-function normalizeBunjangProductUrl(value: string) {
+function normalizeExternalMarketplaceUrl(value: string) {
   try {
     const url = new URL(value.trim())
-    if (url.protocol !== 'https:' || !['bunjang.co.kr', 'm.bunjang.co.kr'].includes(url.hostname.toLowerCase())) return null
-    if (!/^\/products\/\d+(?:[/?#]|$)/.test(url.pathname + (url.search ? `?${url.searchParams.toString()}` : ''))) return null
+    const host = url.hostname.toLowerCase()
+    if (url.protocol !== 'https:' || url.username || url.password || !host.includes('.') || url.pathname === '/') return null
+    if (/^(\d{1,3}\.){3}\d{1,3}$/.test(host) || host === 'localhost' || host.endsWith('.localhost')) return null
     return url.toString()
   } catch {
     return null
+  }
+}
+
+function getExternalMarketplaceName(value?: string | null) {
+  if (!value) return '외부 마켓'
+  try {
+    const host = new URL(value).hostname.toLowerCase()
+    if (host === 'bunjang.co.kr' || host.endsWith('.bunjang.co.kr')) return '번개장터'
+    if (host === 'daangn.com' || host.endsWith('.daangn.com')) return '당근'
+    if (host === 'joongna.com' || host.endsWith('.joongna.com') || host === 'joongonara.co.kr' || host.endsWith('.joongonara.co.kr')) return '중고나라'
+    return host
+  } catch {
+    return '외부 마켓'
   }
 }
 
@@ -355,7 +369,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
       : form.member === '그 외' ? form.otherMember.trim() : form.member
     const price = Number(form.price)
     const shippingFee = form.shippingMode === 'free' ? 0 : Number(form.shippingFee)
-    const externalPaymentUrl = isExchange || !form.externalPaymentUrl.trim() ? null : normalizeBunjangProductUrl(form.externalPaymentUrl)
+    const externalPaymentUrl = isExchange || !form.externalPaymentUrl.trim() ? null : normalizeExternalMarketplaceUrl(form.externalPaymentUrl)
     if (!itemName || (isExchange && !desiredItem) || (!isExchange && (!Number.isFinite(price) || price <= 0))) {
       setError(isExchange ? '교환할 포카와 원하는 포카를 입력해 주세요.' : '굿즈 이름과 판매 가격을 입력해 주세요.')
       return
@@ -369,11 +383,11 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
       return
     }
     if (!isExchange && form.externalPaymentUrl.trim() && !externalPaymentUrl) {
-      setError('번개장터 상품 링크를 확인해 주세요. https://bunjang.co.kr/products/상품번호 형식의 공식 링크만 등록할 수 있어요.')
+      setError('외부 마켓 상품 페이지의 HTTPS 링크를 확인해 주세요. 링크에 로그인 정보가 포함되면 안 돼요.')
       return
     }
     if (!isExchange && !editingPostId && !externalPaymentUrl) {
-      setError('새 굿즈 판매 글에는 번개장터 상품 페이지 링크가 필요해요. 번개장터에 상품을 먼저 등록해 주세요.')
+      setError('새 굿즈 판매 글에는 외부 마켓 상품 페이지 링크가 필요해요. 판매할 상품을 외부 마켓에도 등록한 뒤 링크를 붙여 주세요.')
       return
     }
     if (isExchange && form.member === '그 외' && !memberName) {
@@ -586,7 +600,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                   )}
                   {post.description && <p className="marketplace-description">{post.description}</p>}
                   <p className="marketplace-contact-note">
-                    {isExchange ? '교환 문의 기능은 준비 중이에요.' : '외부 상품 페이지에서 공식 안전결제를 이용할 수 있어요.'}
+                    {isExchange ? '교환 문의 기능은 준비 중이에요.' : '거래는 외부 상품 페이지에서 진행돼요.'}
                   </p>
                 </>
               ) : (
@@ -604,15 +618,15 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
       {!isExchange && (
         <aside className="marketplace-safety marketplace-transaction-notice" aria-labelledby="marketplace-transaction-title">
           <span className="marketplace-notice-label">거래 전 꼭 확인해 주세요</span>
-          <h2 id="marketplace-transaction-title">판매자와 구매자 간의 거래입니다</h2>
-          <p>덕질 원정대는 상품 정보를 게시하고 외부 상품 페이지로 이동할 수 있도록 돕습니다. 이 사이트는 결제금을 받거나 보관·정산하지 않으며, 거래나 환불을 처리하지 않습니다. 번개장터 앱이나 공식 웹사이트에서 상품·판매자·배송비를 확인하고, 해당 서비스의 공식 안전결제 화면에서 거래해 주세요. 외부 메시지로 받은 결제 링크나 계좌 송금은 주의하세요.</p>
-          <div className="marketplace-payment-flow" aria-label="안전결제 예정 흐름">
-            <span>번개장터 상품 확인</span><span aria-hidden="true">→</span>
-            <span>번개장터 안전결제</span><span aria-hidden="true">→</span>
-            <span>수령 확인</span><span aria-hidden="true">→</span>
-            <span>번개장터 정산</span>
+          <h2 id="marketplace-transaction-title">외부 마켓에서 거래가 진행돼요</h2>
+          <p>덕질 원정대에는 상품 정보를 올리고, 판매자가 등록한 번개장터·당근·중고나라 등 외부 상품 페이지로 이동할 수 있어요. 이 사이트는 결제금을 받거나 보관·정산하지 않습니다. 외부 마켓마다 안전결제 제공 여부와 이용 조건이 다르니, 공식 앱이나 웹사이트에서 판매자·상품·배송비와 결제 보호 내용을 확인하고 거래해 주세요. 메시지로 따로 받은 결제 링크나 계좌 송금은 피싱 위험에 주의하세요.</p>
+          <div className="marketplace-payment-flow" aria-label="외부 마켓 거래 흐름">
+            <span>외부 상품 확인</span><span aria-hidden="true">→</span>
+            <span>마켓 결제 방식 확인</span><span aria-hidden="true">→</span>
+            <span>배송·수령 확인</span><span aria-hidden="true">→</span>
+            <span>해당 마켓에서 정산</span>
           </div>
-          <p className="marketplace-payment-status">외부 서비스의 결제·예치·정산 기능을 이용하는 방식입니다. 덕질 원정대가 번개장터 결제와 거래 보호를 대신하거나 보증하지 않으므로, 공식 앱/웹 안에서 거래 상태를 확인해 주세요.</p>
+          <p className="marketplace-payment-status">덕질 원정대가 연결하는 것은 외부 상품 페이지입니다. 결제·예치·환불·정산은 각 마켓의 정책에 따라 진행되며, 이 사이트가 외부 거래의 결제 보호를 제공하는 것은 아닙니다.</p>
         </aside>
       )}
 
@@ -664,10 +678,10 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                   aria-disabled={selectedPost.status !== 'open'}
                   onClick={(event) => { if (selectedPost.status !== 'open') event.preventDefault() }}
                 >
-                  {selectedPost.status === 'reserved' ? '예약 중인 상품이에요' : '번개장터에서 상품 확인'}
+                  {selectedPost.status === 'reserved' ? '예약 중인 상품이에요' : `${getExternalMarketplaceName(selectedPost.external_payment_url)}에서 상품 확인`}
                   {selectedPost.status === 'open' && <span>{(selectedPost.price_krw || 0).toLocaleString('ko-KR')}원</span>}
                 </a> : <button className="marketplace-purchase-button" type="button" disabled>외부 상품 링크가 없어요</button>}
-                <p className="marketplace-purchase-caption">가격과 배송비를 외부 상품 페이지에서 다시 확인한 뒤, 해당 서비스의 공식 안전결제로 결제하세요.</p>
+                <p className="marketplace-purchase-caption">외부 마켓에서 가격과 배송비, 안전결제 제공 여부를 확인한 뒤 진행하세요.</p>
               </div>
             )}
             {isExchange ? (
@@ -830,9 +844,9 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
                   </>
                 )}
                 {!isExchange && <label className="record-modal-label">
-                  번개장터 상품 페이지 링크 {editingPostId ? '(수정 선택사항)' : '(새 글 필수)'}
-                  <input type="url" maxLength={500} value={form.externalPaymentUrl} onChange={(event) => setForm({ ...form, externalPaymentUrl: event.target.value })} placeholder="https://m.bunjang.co.kr/products/상품번호" />
-                  <span className="marketplace-form-hint">번개장터에 같은 상품을 등록한 뒤 상품 페이지 주소를 붙여 넣어 주세요. 구매자는 번개장터 공식 앱/웹에서 안전결제를 진행합니다. 덕질 원정대는 결제나 대금을 보관하지 않아요.</span>
+                  외부 마켓 상품 페이지 링크 {editingPostId ? '(수정 선택사항)' : '(새 글 필수)'}
+                  <input type="url" maxLength={500} value={form.externalPaymentUrl} onChange={(event) => setForm({ ...form, externalPaymentUrl: event.target.value })} placeholder="https://마켓주소/상품페이지" />
+                  <span className="marketplace-form-hint">번개장터·당근·중고나라 등 외부 마켓에 같은 상품을 올린 뒤 상품 페이지 주소를 붙여 넣어 주세요. 구매자는 해당 마켓에서 결제 방식과 보호 조건을 직접 확인합니다. 이 사이트는 결제금을 받거나 보관하지 않아요.</span>
                 </label>}
               </div>
               <div className="marketplace-form-section">
