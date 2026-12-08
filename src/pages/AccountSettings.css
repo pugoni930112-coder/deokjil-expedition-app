@@ -112,6 +112,21 @@
   text-decoration: underline;
 }
 
+.account-delete-form {
+  margin-top: 34px;
+  padding: 24px 18px 18px;
+  border: 1px solid #583b3d;
+  border-radius: 9px;
+  background: #1b1517;
+}
+
+.account-delete-form h2 { margin-bottom: 9px; color: #efc1c1; }
+.account-delete-form > p:not(.signup-error) { margin: 0 0 18px; color: #b69c9d; font-size: 11px; line-height: 1.7; }
+.account-delete-form .record-modal-label { color: #c9b5b5; }
+.account-delete-button { width: 100%; min-height: 44px; margin-top: 5px; border: 1px solid #895254; border-radius: 7px; color: #ffdede; background: #3a2224; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.account-delete-button:hover { background: #4a292b; }
+.account-delete-button:disabled { opacity: .6; cursor: wait; }
+
 .account-loading {
   min-height: 55vh;
   display: grid;

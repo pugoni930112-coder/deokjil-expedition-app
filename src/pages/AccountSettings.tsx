@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase'
 import './AccountSettings.css'
 
 function AccountSettings({ session }: { session: Session }) {
+  const navigate = useNavigate()
   const [nickname, setNickname] = useState('')
   const [phoneNumber, setPhoneNumber] = useState('')
   const [isSavingProfile, setIsSavingProfile] = useState(false)
@@ -16,6 +17,10 @@ function AccountSettings({ session }: { session: Session }) {
   const [isSavingPassword, setIsSavingPassword] = useState(false)
   const [passwordMessage, setPasswordMessage] = useState('')
   const [passwordError, setPasswordError] = useState('')
+  const [deletePassword, setDeletePassword] = useState('')
+  const [deleteConfirmation, setDeleteConfirmation] = useState('')
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
 
   useEffect(() => {
     const metadata = session.user.user_metadata
@@ -114,6 +119,36 @@ function AccountSettings({ session }: { session: Session }) {
     }
   }
 
+  const handleAccountDelete = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setDeleteError('')
+    if (deleteConfirmation.trim() !== '탈퇴') {
+      setDeleteError('확인 칸에 ‘탈퇴’를 입력해 주세요.')
+      return
+    }
+    if (!deletePassword) {
+      setDeleteError('현재 비밀번호를 입력해 주세요.')
+      return
+    }
+    setIsDeletingAccount(true)
+    try {
+      const client = getSupabaseClient()
+      const { error: reauthError } = await client.auth.signInWithPassword({
+        email: session.user.email || '',
+        password: deletePassword,
+      })
+      if (reauthError) throw new Error('현재 비밀번호가 일치하지 않아요.')
+      const { data, error } = await client.functions.invoke('account-management', { body: { action: 'self-delete' } })
+      if (error || data?.error) throw new Error(data?.error || '탈퇴 처리 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.')
+      await client.auth.signOut({ scope: 'local' })
+      navigate('/', { replace: true })
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : '탈퇴 처리 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.')
+    } finally {
+      setIsDeletingAccount(false)
+    }
+  }
+
   return (
     <section className="account-page">
       <div className="account-card">
@@ -207,6 +242,23 @@ function AccountSettings({ session }: { session: Session }) {
             {isSavingPassword ? '변경 중…' : '비밀번호 변경'}
           </button>
           <Link className="account-reset-link" to="/password-reset">현재 비밀번호를 잊으셨나요? 이메일로 재설정</Link>
+        </form>
+
+        <form className="account-form account-delete-form" onSubmit={handleAccountDelete}>
+          <h2>회원 탈퇴</h2>
+          <p>탈퇴하면 계정과 함께 작성한 게시글, 원정 기록, 댓글, 교환 대화와 저장 파일이 삭제되며 복구할 수 없어요.</p>
+          <label className="record-modal-label" htmlFor="account-delete-password">
+            본인 확인을 위해 현재 비밀번호를 입력해 주세요.
+            <input id="account-delete-password" type="password" autoComplete="current-password" required value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
+          </label>
+          <label className="record-modal-label" htmlFor="account-delete-confirmation">
+            확인을 위해 ‘탈퇴’를 입력해 주세요.
+            <input id="account-delete-confirmation" type="text" autoComplete="off" required value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} />
+          </label>
+          {deleteError && <p className="signup-error" role="alert">{deleteError}</p>}
+          <button className="account-delete-button" type="submit" disabled={isDeletingAccount}>
+            {isDeletingAccount ? '탈퇴 처리 중…' : '계정 탈퇴'}
+          </button>
         </form>
       </div>
     </section>

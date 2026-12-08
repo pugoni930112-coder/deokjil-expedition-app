@@ -9,6 +9,7 @@ import RestaurantMap from './pages/RestaurantMap'
 import Signup from './pages/Signup'
 import PasswordReset from './pages/PasswordReset'
 import AccountSettings from './pages/AccountSettings'
+import AdminMembers from './pages/AdminMembers'
 import Community from './pages/Community'
 import AuthModal from './components/AuthModal'
 import { getSupabaseClient, isSupabaseConfigured } from './lib/supabase'
@@ -46,6 +47,8 @@ function App() {
   const [runtimeError, setRuntimeError] = useState('')
   const [unreadChatCount, setUnreadChatCount] = useState(0)
   const [chatNotice, setChatNotice] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [isAdminCheckLoading, setIsAdminCheckLoading] = useState(true)
   const previousUnreadChatCount = useRef<number | null>(null)
 
   useEffect(() => {
@@ -147,6 +150,24 @@ function App() {
     }
   }, [])
 
+  useEffect(() => {
+    const userId = session?.user.id
+    if (!userId || isSessionLoading) {
+      setIsAdmin(false)
+      setIsAdminCheckLoading(!isSessionLoading && Boolean(userId))
+      return
+    }
+    let active = true
+    setIsAdminCheckLoading(true)
+    void getSupabaseClient().functions.invoke('account-management', { body: { action: 'check-admin' } })
+      .then(({ data, error }) => {
+        if (!active) return
+        setIsAdmin(!error && data?.isAdmin === true)
+        setIsAdminCheckLoading(false)
+      })
+    return () => { active = false }
+  }, [isSessionLoading, session?.user.id])
+
   const handleAuthButtonClick = async () => {
     if (!session) {
       setIsAuthModalOpen(true)
@@ -178,6 +199,7 @@ function App() {
             <Link to="/community">정보 공유</Link>
             <Link to="/market/photocards" aria-label={`포카 교환${unreadChatCount ? `, 읽지 않은 채팅 ${unreadChatCount}개` : ''}`}>포카 교환{unreadChatCount > 0 && <span className="nav-unread-badge">{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>}</Link>
             <Link to="/market/goods">굿즈 판매</Link>
+            {isAdmin && <Link to="/admin/members">회원 관리</Link>}
           </nav>
 
           <div className="header-actions">
@@ -218,6 +240,16 @@ function App() {
                 : session
                   ? <AccountSettings session={session} />
                   : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/admin/members"
+              element={!session
+                ? <Navigate to="/" replace />
+                : isAdminCheckLoading
+                  ? <section className="account-loading" role="status">운영자 권한을 확인하고 있어요…</section>
+                  : isAdmin
+                    ? <AdminMembers />
+                    : <Navigate to="/" replace />}
             />
 
            <Route

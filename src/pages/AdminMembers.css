@@ -1,0 +1,47 @@
+.admin-members-page {
+  min-height: 70vh;
+  padding: 56px 20px 80px;
+  background: radial-gradient(ellipse at 50% 0%, #211d25 0%, #090909 58%);
+}
+
+.admin-members-card {
+  width: min(100%, 920px);
+  margin: 0 auto;
+  padding: 32px;
+  border: 1px solid #3d3842;
+  border-radius: 12px;
+  background: #141316;
+}
+
+.admin-members-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding-bottom: 22px; border-bottom: 1px solid #353139; }
+.admin-members-header h1 { margin: 9px 0 6px; font-size: 30px; }
+.admin-members-header p { margin: 0; color: #aaa3b0; font-size: 13px; }
+.admin-members-header > a { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid #625b67; border-radius: 50%; color: #eee; font-size: 26px; line-height: 1; }
+.admin-members-summary { padding: 18px 2px 12px; color: #aaa3b0; font-size: 13px; }
+.admin-members-summary strong { margin-left: 5px; color: #f0eaf3; }
+.admin-member-list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.admin-member-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px; border: 1px solid #343039; border-radius: 9px; background: #1a181c; }
+.admin-member-info { display: grid; min-width: 0; gap: 5px; color: #c8c1cd; font-size: 12px; }
+.admin-member-name { display: flex; align-items: center; gap: 8px; color: #f3edf5; font-size: 15px; }
+.admin-member-name > span { padding: 3px 7px; border-radius: 999px; color: #e8d5f1; background: #382c40; font-size: 10px; }
+.admin-member-info > span { overflow-wrap: anywhere; }
+.admin-member-info small { color: #8e8794; font-size: 10px; }
+.admin-member-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.admin-member-actions button { min-height: 34px; padding: 0 11px; border: 1px solid #61576a; border-radius: 7px; color: #e6d8ee; background: transparent; font: inherit; font-size: 11px; cursor: pointer; }
+.admin-member-actions button:hover { background: #29232f; }
+.admin-member-actions button:disabled { opacity: .55; cursor: wait; }
+.admin-member-actions .admin-delete-button { border-color: #74494b; color: #e5b4b4; }
+.admin-member-actions .admin-delete-button:hover { background: #312123; }
+.admin-members-message, .admin-members-error { margin: 14px 0 0; padding: 10px 12px; border-radius: 7px; font-size: 12px; }
+.admin-members-message { color: #c7eccd; background: #1b2b20; }
+.admin-members-error { color: #ffc1c1; background: #321e20; }
+.admin-members-empty { display: grid; min-height: 170px; place-items: center; color: #9c95a2; font-size: 13px; }
+.admin-members-note { margin: 20px 0 0; padding-top: 14px; border-top: 1px solid #353139; color: #908996; font-size: 11px; line-height: 1.7; }
+
+@media (max-width: 600px) {
+  .admin-members-page { padding: 36px 14px 55px; }
+  .admin-members-card { padding: 22px 16px; }
+  .admin-members-header h1 { font-size: 25px; }
+  .admin-member-row { align-items: flex-start; flex-direction: column; gap: 12px; padding: 13px; }
+  .admin-member-actions { width: 100%; justify-content: flex-start; }
+}
