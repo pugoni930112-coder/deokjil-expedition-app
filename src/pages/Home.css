@@ -177,62 +177,66 @@
 
 .concert-screen {
   position: absolute;
-  top: 16%;
+  z-index: 1;
+  top: 9%;
   left: 50%;
-  width: min(48vw, 700px);
-  height: 45%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-top: 2.4vh;
+  width: min(46vh, 48vw, 520px);
+  max-height: 78vh;
+  aspect-ratio: 9 / 16;
   overflow: hidden;
-  border: 1px solid rgba(255, 221, 255, 0.48);
+  border: 1px solid rgba(255, 221, 255, 0.5);
+  border-radius: 22px;
   background:
-    radial-gradient(ellipse at 50% 32%, rgba(235, 131, 223, 0.52), transparent 66%),
-    linear-gradient(180deg, rgba(80, 39, 87, 0.56), rgba(18, 11, 28, 0.75));
-  box-shadow: 0 0 26px rgba(255, 183, 250, 0.24), 0 0 100px rgba(233, 134, 228, 0.32), inset 0 0 60px rgba(0, 0, 0, 0.32);
+    radial-gradient(ellipse at 50% 32%, rgba(235, 131, 223, 0.42), transparent 66%),
+    linear-gradient(180deg, rgba(80, 39, 87, 0.42), rgba(18, 11, 28, 0.72));
+  box-shadow: 0 0 26px rgba(255, 183, 250, 0.24), 0 0 110px rgba(233, 134, 228, 0.38), inset 0 0 60px rgba(0, 0, 0, 0.32);
   transform: translateX(-50%);
 }
+
+.concert-screen-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  background: #100d18;
+  filter: saturate(0.93) contrast(1.02);
+  -webkit-mask-image: radial-gradient(ellipse 94% 96% at 50% 50%, #000 72%, rgba(0, 0, 0, 0.88) 85%, transparent 100%);
+  mask-image: radial-gradient(ellipse 94% 96% at 50% 50%, #000 72%, rgba(0, 0, 0, 0.88) 85%, transparent 100%);
+}
+
+.concert-video-audio-button {
+  position: absolute;
+  z-index: 3;
+  right: 10px;
+  bottom: 11px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 233, 255, 0.42);
+  border-radius: 999px;
+  color: #fff7ff;
+  background: rgba(14, 10, 20, 0.66);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.concert-video-audio-button:hover,
+.concert-video-audio-button:focus-visible { border-color: rgba(255, 242, 255, 0.8); background: rgba(42, 25, 48, 0.82); }
 
 .concert-screen::before {
   content: '';
   position: absolute;
+  z-index: 2;
   inset: 0;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: linear-gradient(112deg, transparent 26%, rgba(255, 255, 255, 0.12) 42%, transparent 52%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: inherit;
+  background: linear-gradient(112deg, transparent 26%, rgba(255, 255, 255, 0.1) 42%, transparent 52%);
+  pointer-events: none;
   animation: screen-shimmer 6s ease-in-out infinite;
-}
-
-.concert-screen > span,
-.concert-screen > small {
-  position: relative;
-  z-index: 2;
-  color: rgba(255, 236, 255, 0.83);
-  font-size: clamp(7px, 0.8vw, 11px);
-  letter-spacing: 0.34em;
-}
-
-.concert-screen > strong {
-  position: relative;
-  z-index: 2;
-  margin: 1.2vh 0 0.4vh;
-  color: #fff8ff;
-  font-size: clamp(34px, 6.4vw, 86px);
-  font-family: 'Hakgyoansim Bombanghak', 'Noto Sans KR', sans-serif;
-  font-weight: 400;
-  letter-spacing: 0.12em;
-  text-shadow: 0 0 28px rgba(255, 202, 255, 0.88);
-}
-
-.concert-screen > img {
-  position: absolute;
-  right: 7%;
-  bottom: -26%;
-  height: 100%;
-  max-width: 42%;
-  object-fit: contain;
-  object-position: center bottom;
-  filter: drop-shadow(0 0 20px rgba(255, 202, 255, 0.58));
 }
 
 .concert-platform {
@@ -774,9 +778,10 @@
   }
 
   .concert-screen {
-    top: 19%;
-    width: min(70vw, 740px);
-    height: 40%;
+    top: 11%;
+    width: min(48vh, 58vw, 520px);
+    max-height: 76vh;
+    aspect-ratio: 9 / 16;
   }
 
   .bubble-records { top: 22%; left: 4%; }
@@ -822,14 +827,12 @@
   }
 
   .concert-screen {
-    top: 23%;
-    width: 88vw;
-    height: 37%;
+    top: 15%;
+    width: min(48vh, 64vw, 410px);
+    max-height: 66vh;
+    aspect-ratio: 9 / 16;
   }
 
-  .concert-screen > strong { font-size: 36px; }
-  .concert-screen > span,
-  .concert-screen > small { font-size: 7px; }
   .concert-scene-caption { bottom: 9%; font-size: 8px; }
 
   .concert-audience { bottom: 10%; height: 54%; }

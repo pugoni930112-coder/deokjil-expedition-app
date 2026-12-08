@@ -17,8 +17,11 @@ function clamp(value: number) {
 
 function Home() {
   const journeyRef = useRef<HTMLElement>(null)
+  const concertVideoRef = useRef<HTMLVideoElement>(null)
   const [areBubblesVisible, setAreBubblesVisible] = useState(false)
   const [isDoorKnocking, setIsDoorKnocking] = useState(false)
+  const [isConcertVisible, setIsConcertVisible] = useState(false)
+  const [isConcertVideoMuted, setIsConcertVideoMuted] = useState(true)
 
   useEffect(() => {
     let frame = 0
@@ -34,6 +37,7 @@ function Home() {
         const cameraDive = clamp((progress - 0.27) / 0.5)
         const menuReveal = clamp((progress - 0.61) / 0.24)
         const doorKnocking = progress > 0.004 && progress < 0.065
+        const concertVisible = doorOpen > 0.01
 
         journey.style.setProperty('--scroll-progress', progress.toFixed(3))
         journey.style.setProperty('--door-left-angle', `${(-116 * doorOpen).toFixed(2)}deg`)
@@ -48,6 +52,7 @@ function Home() {
         journey.style.setProperty('--bubble-offset-y', `${((1 - menuReveal) * 30).toFixed(1)}px`)
         journey.style.setProperty('--bubble-scale', (0.82 + menuReveal * 0.18).toFixed(3))
         setIsDoorKnocking((knocking) => knocking !== doorKnocking ? doorKnocking : knocking)
+        setIsConcertVisible((visible) => visible !== concertVisible ? concertVisible : visible)
         setAreBubblesVisible((visible) => visible !== (menuReveal > 0.04) ? menuReveal > 0.04 : visible)
       })
     }
@@ -62,20 +67,51 @@ function Home() {
     }
   }, [])
 
+  useEffect(() => {
+    const video = concertVideoRef.current
+    if (!video) return
+    if (isConcertVisible) {
+      void video.play().catch(() => undefined)
+    } else {
+      video.pause()
+      video.currentTime = 0
+    }
+  }, [isConcertVisible])
+
+  useEffect(() => {
+    if (concertVideoRef.current) concertVideoRef.current.muted = isConcertVideoMuted
+  }, [isConcertVideoMuted])
+
   return (
     <section className="home-journey" id="home" ref={journeyRef}>
       <div className="journey-sticky" aria-label="스크롤해서 콘서트장으로 들어가 보세요">
         <div className="journey-world">
-          <div className="journey-scene" aria-hidden="true">
+          <div className="journey-scene">
             <div className="concert-background">
               <div className="concert-glow" />
               <div className="concert-beam concert-beam-left" />
               <div className="concert-beam concert-beam-right" />
-              <div className="concert-screen">
-                <span>A NIGHT TO REMEMBER</span>
-                <strong>도경수</strong>
-                <small>CONCERT</small>
-                <img src={`${import.meta.env.BASE_URL}hero-character.png`} alt="" />
+              <div className="concert-screen" aria-hidden={!isConcertVisible}>
+                <video
+                  ref={concertVideoRef}
+                  className="concert-screen-video"
+                  muted={isConcertVideoMuted}
+                  loop
+                  playsInline
+                  preload="none"
+                  aria-label="도경수 팬사인회 영상"
+                >
+                  <source src={`${import.meta.env.BASE_URL}videos/concert-clip.mp4`} type="video/mp4" />
+                </video>
+                <button
+                  className="concert-video-audio-button"
+                  type="button"
+                  tabIndex={isConcertVisible ? 0 : -1}
+                  onClick={() => setIsConcertVideoMuted((muted) => !muted)}
+                  aria-label={isConcertVideoMuted ? '영상 소리 켜기' : '영상 소리 끄기'}
+                >
+                  {isConcertVideoMuted ? '♪ 소리 켜기' : '♪ 소리 끄기'}
+                </button>
               </div>
               <div className="concert-platform" />
               <div className="concert-audience">
