@@ -264,10 +264,13 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose, onUnreadCountChan
   }
 
   const handleDraftKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    if (event.key !== 'Enter' || event.shiftKey) return
     event.preventDefault()
+    // Windows IME uses keyCode 229 for the Enter that confirms a Hangul candidate.
+    if (event.nativeEvent.isComposing && event.nativeEvent.keyCode === 229) return
     if (!draft.trim() || isSending) return
-    event.currentTarget.form?.requestSubmit()
+    const form = event.currentTarget.form
+    if (form) form.requestSubmit()
   }
 
   if (!isOpen) return null
