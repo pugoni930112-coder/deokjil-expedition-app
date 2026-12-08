@@ -263,6 +263,13 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose, onUnreadCountChan
     setIsSending(false)
   }
 
+  const handleDraftKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    if (!draft.trim() || isSending) return
+    event.currentTarget.form?.requestSubmit()
+  }
+
   if (!isOpen) return null
 
   return (
@@ -316,7 +323,7 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose, onUnreadCountChan
                 ))}
               </div>
               <form className="marketplace-chat-compose" onSubmit={handleSend}>
-                <textarea value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2000} rows={2} placeholder="교환 조건을 메시지로 보내세요" aria-label="메시지 내용" />
+                <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={handleDraftKeyDown} maxLength={2000} rows={2} placeholder="메시지 입력 · Enter 전송 / Shift+Enter 줄바꿈" aria-label="메시지 내용" />
                 <button type="submit" disabled={!draft.trim() || isSending}>{isSending ? '전송 중…' : '보내기'}</button>
               </form>
             </> : <p className="marketplace-chat-empty marketplace-chat-select-prompt">대화 목록에서 상대를 선택하면 메시지가 보여요.</p>}
