@@ -11,6 +11,7 @@ type ChatThread = {
   postTitle: string
   counterpartyNickname?: string
   lastMessage?: ChatMessage
+  unreadCount: number
 }
 type ChatMessage = {
   id: string
@@ -26,9 +27,10 @@ type PhotocardChatProps = {
   userId?: string
   initialPost: ChatTarget | null
   onClose: () => void
+  onUnreadCountChange: (count: number) => void
 }
 
-function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatProps) {
+function PhotocardChat({ isOpen, userId, initialPost, onClose, onUnreadCountChange }: PhotocardChatProps) {
   const [threads, setThreads] = useState<ChatThread[]>([])
   const [activeThreadId, setActiveThreadId] = useState('')
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -36,7 +38,9 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [isSending, setIsSending] = useState(false)
+  const [unreadCount, setUnreadCount] = useState(0)
   const messageRequest = useRef(0)
+  const lastMarkedIncomingMessage = useRef(new Map<string, string>())
 
   const loadThreads = useCallback(async () => {
     if (!userId) return
@@ -64,6 +68,21 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
     const threadIds = rawThreads.map((thread) => thread.id)
     const lastByThread = new Map<string, ChatMessage>()
     const counterpartByThread = new Map<string, string>()
+    const readAtByThread = new Map<string, string>()
+    if (threadIds.length) {
+      const { data: readData, error: readQueryError } = await getSupabaseClient()
+        .from('fan_marketplace_chat_reads')
+        .select('conversation_id, last_read_at')
+        .eq('user_id', userId)
+        .in('conversation_id', threadIds)
+      if (readQueryError) {
+        setError(`읽지 않은 메시지를 확인하지 못했어요: ${readQueryError.message}`)
+        setIsLoading(false)
+        return
+      }
+      ;(readData || []).forEach((readState) => readAtByThread.set(readState.conversation_id, readState.last_read_at))
+    }
+    const unreadByThread = new Map<string, number>()
     if (threadIds.length) {
       const { data: messageData } = await getSupabaseClient()
         .from('fan_marketplace_chat_messages')
@@ -73,18 +92,53 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
       ;(messageData || []).forEach((message) => {
         const chatMessage = message as ChatMessage
         lastByThread.set(chatMessage.conversation_id, chatMessage)
-        if (chatMessage.sender_id !== userId) counterpartByThread.set(chatMessage.conversation_id, chatMessage.sender_nickname)
+        if (chatMessage.sender_id !== userId) {
+          counterpartByThread.set(chatMessage.conversation_id, chatMessage.sender_nickname)
+          const lastReadAt = readAtByThread.get(chatMessage.conversation_id)
+          if (!lastReadAt || new Date(chatMessage.created_at).getTime() > new Date(lastReadAt).getTime()) {
+            unreadByThread.set(chatMessage.conversation_id, (unreadByThread.get(chatMessage.conversation_id) || 0) + 1)
+          }
+        }
       })
     }
-    setThreads(rawThreads.map((thread) => ({
+    const nextThreads = rawThreads.map((thread) => ({
       ...thread,
       postTitle: titles.get(thread.post_id) || '포카 교환 글',
       counterpartyNickname: counterpartByThread.get(thread.id),
       lastMessage: lastByThread.get(thread.id),
-    })) as ChatThread[])
+      unreadCount: unreadByThread.get(thread.id) || 0,
+    })) as ChatThread[]
+    setThreads(nextThreads)
+    setUnreadCount(nextThreads.reduce((total, thread) => total + thread.unreadCount, 0))
     setError('')
     setIsLoading(false)
   }, [userId])
+
+  const markThreadRead = useCallback(async (conversationId: string, newestIncomingAt: string) => {
+    if (!userId) return false
+    const client = getSupabaseClient()
+    const { data: currentRead, error: currentReadError } = await client.from('fan_marketplace_chat_reads')
+      .select('last_read_at').eq('conversation_id', conversationId).eq('user_id', userId).maybeSingle()
+    if (currentReadError) {
+      setError('읽음 상태를 확인하지 못했어요. 대화는 계속 확인할 수 있어요.')
+      return false
+    }
+    const currentReadAt = currentRead?.last_read_at
+    const lastReadAt = currentReadAt && new Date(currentReadAt).getTime() > new Date(newestIncomingAt).getTime()
+      ? currentReadAt
+      : newestIncomingAt
+    const { error: readError } = await client.from('fan_marketplace_chat_reads').upsert({
+      conversation_id: conversationId,
+      user_id: userId,
+      last_read_at: lastReadAt,
+    }, { onConflict: 'conversation_id,user_id' })
+    if (readError) {
+      setError('읽음 상태를 저장하지 못했어요. 대화는 계속 확인할 수 있어요.')
+      return false
+    }
+    void loadThreads()
+    return true
+  }, [loadThreads, userId])
 
   const loadMessages = useCallback(async (conversationId: string) => {
     const requestId = ++messageRequest.current
@@ -98,8 +152,17 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
       if (requestId === messageRequest.current) setError(`대화 내용을 불러오지 못했어요: ${queryError.message}`)
       return
     }
-    if (requestId === messageRequest.current) setMessages((data || []) as ChatMessage[])
-  }, [])
+    const loadedMessages = (data || []) as ChatMessage[]
+    if (requestId === messageRequest.current) setMessages(loadedMessages)
+    if (isOpen && activeThreadId === conversationId && userId) {
+      const newestIncoming = [...loadedMessages].reverse().find((message) => message.sender_id !== userId)
+      if (newestIncoming && lastMarkedIncomingMessage.current.get(conversationId) !== newestIncoming.id) {
+        if (await markThreadRead(conversationId, newestIncoming.created_at)) {
+          lastMarkedIncomingMessage.current.set(conversationId, newestIncoming.id)
+        }
+      }
+    }
+  }, [activeThreadId, isOpen, markThreadRead, userId])
 
   const startConversation = useCallback(async (post: ChatTarget) => {
     if (!userId) return
@@ -145,6 +208,21 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
       void loadThreads()
     }
   }, [initialPost, isOpen, loadThreads, startConversation, userId])
+
+  useEffect(() => {
+    onUnreadCountChange(unreadCount)
+  }, [onUnreadCountChange, unreadCount])
+
+  useEffect(() => {
+    if (!userId) {
+      setThreads([])
+      setUnreadCount(0)
+      return
+    }
+    void loadThreads()
+    const timer = window.setInterval(() => void loadThreads(), 10000)
+    return () => window.clearInterval(timer)
+  }, [loadThreads, userId])
 
   useEffect(() => {
     if (!isOpen || !activeThreadId) return
@@ -202,7 +280,7 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
               }}>
                 <span className="marketplace-chat-avatar" aria-hidden="true">✦</span>
                 <span className="marketplace-chat-thread-copy"><strong>{thread.counterpartyNickname || (thread.seller_id === userId ? '새 구매자 문의' : '판매자')}</strong><span>{thread.postTitle}</span><span>{thread.lastMessage?.content || '첫 메시지를 보내 보세요.'}</span></span>
-                <time>{thread.lastMessage ? new Date(thread.lastMessage.created_at).toLocaleDateString('ko-KR') : ''}</time>
+                <span className="marketplace-chat-thread-indicators">{thread.unreadCount > 0 && <span className="marketplace-chat-unread-count">{thread.unreadCount > 99 ? '99+' : thread.unreadCount}</span>}<time>{thread.lastMessage ? new Date(thread.lastMessage.created_at).toLocaleDateString('ko-KR') : ''}</time></span>
               </button>
             ))}
           </aside>

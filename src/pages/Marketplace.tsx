@@ -108,8 +108,11 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false)
   const [favoriteIds, setFavoriteIds] = useState<string[]>([])
   const [isChatOpen, setIsChatOpen] = useState(false)
+  const [unreadChatCount, setUnreadChatCount] = useState(0)
+  const [chatNotification, setChatNotification] = useState('')
   const [chatInitialPost, setChatInitialPost] = useState<{ id: string; title: string } | null>(null)
   const previewUrls = useRef(new Set<string>())
+  const previousUnreadCount = useRef<number | null>(null)
 
   useEffect(() => {
     if (!isExchange) return
@@ -353,6 +356,22 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
     setIsChatOpen(true)
   }
 
+  const handleUnreadCountChange = useCallback((count: number) => {
+    const previous = previousUnreadCount.current
+    if (previous !== null && count > previous && !isChatOpen) {
+      const newCount = count - previous
+      setChatNotification(`새 채팅 메시지 ${newCount}개가 도착했어요.`)
+    }
+    previousUnreadCount.current = count
+    setUnreadChatCount(count)
+  }, [isChatOpen])
+
+  useEffect(() => {
+    if (!chatNotification) return
+    const timer = window.setTimeout(() => setChatNotification(''), 7000)
+    return () => window.clearTimeout(timer)
+  }, [chatNotification])
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
@@ -496,11 +515,19 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
 
       <div className="marketplace-toolbar">
         {isExchange && <span className="photocard-result-count">포카 매물 <strong>{visiblePosts.length}</strong></span>}
-        {isExchange && userId && <button className="photocard-inbox-button" type="button" onClick={handleOpenInbox}>내 교환 채팅</button>}
+        {isExchange && userId && <button className="photocard-inbox-button" type="button" onClick={handleOpenInbox} aria-label={`내 교환 채팅${unreadChatCount ? `, 읽지 않은 메시지 ${unreadChatCount}개` : ''}`}>
+          내 교환 채팅{unreadChatCount > 0 && <span className="photocard-unread-badge">{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>}
+        </button>}
         <button className="marketplace-create-button" type="button" onClick={handleCreateClick}>
           {userId ? (isExchange ? '+ 내 포카 등록' : '+ 글쓰기') : '로그인 후 글쓰기'}
         </button>
       </div>
+
+      {chatNotification && <div className="marketplace-chat-notification" role="status" aria-live="polite">
+        <span>{chatNotification}</span>
+        <button type="button" onClick={() => { setChatNotification(''); handleOpenInbox() }}>채팅 확인</button>
+        <button type="button" className="marketplace-chat-notification-close" aria-label="알림 닫기" onClick={() => setChatNotification('')}>×</button>
+      </div>}
 
       {isExchange && (
         <div className="photocard-filter-bar" aria-label="포카 매물 필터">
@@ -872,6 +899,7 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
         userId={userId}
         initialPost={chatInitialPost}
         onClose={() => { setIsChatOpen(false); setChatInitialPost(null) }}
+        onUnreadCountChange={handleUnreadCountChange}
       />}
     </section>
   )
