@@ -190,7 +190,8 @@
     radial-gradient(ellipse at 50% 32%, rgba(235, 131, 223, 0.42), transparent 66%),
     linear-gradient(180deg, rgba(80, 39, 87, 0.42), rgba(18, 11, 28, 0.72));
   box-shadow: 0 0 26px rgba(255, 183, 250, 0.24), 0 0 110px rgba(233, 134, 228, 0.38), inset 0 0 60px rgba(0, 0, 0, 0.32);
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(var(--concert-screen-scale, 1));
+  transform-origin: center center;
 }
 
 .concert-screen-video {
@@ -202,8 +203,8 @@
   object-fit: cover;
   background: #100d18;
   filter: saturate(0.93) contrast(1.02);
-  -webkit-mask-image: radial-gradient(ellipse 94% 96% at 50% 50%, #000 72%, rgba(0, 0, 0, 0.88) 85%, transparent 100%);
-  mask-image: radial-gradient(ellipse 94% 96% at 50% 50%, #000 72%, rgba(0, 0, 0, 0.88) 85%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 88% 92% at 50% 50%, #000 52%, rgba(0, 0, 0, 0.92) 62%, rgba(0, 0, 0, 0.62) 78%, transparent 100%);
+  mask-image: radial-gradient(ellipse 88% 92% at 50% 50%, #000 52%, rgba(0, 0, 0, 0.92) 62%, rgba(0, 0, 0, 0.62) 78%, transparent 100%);
 }
 
 .concert-video-audio-button {

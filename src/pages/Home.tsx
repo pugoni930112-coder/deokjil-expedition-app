@@ -35,6 +35,7 @@ function Home() {
         const progress = clamp(-journey.getBoundingClientRect().top / distance)
         const doorOpen = clamp((progress - 0.06) / 0.34)
         const cameraDive = clamp((progress - 0.27) / 0.5)
+        const concertScreenScale = 1 - cameraDive * 0.565
         const menuReveal = clamp((progress - 0.61) / 0.24)
         const doorKnocking = progress > 0.004 && progress < 0.065
         const concertVisible = doorOpen > 0.01
@@ -43,6 +44,7 @@ function Home() {
         journey.style.setProperty('--door-left-angle', `${(-116 * doorOpen).toFixed(2)}deg`)
         journey.style.setProperty('--door-right-angle', `${(116 * doorOpen).toFixed(2)}deg`)
         journey.style.setProperty('--camera-zoom', (1 + cameraDive * 1.65).toFixed(3))
+        journey.style.setProperty('--concert-screen-scale', concertScreenScale.toFixed(3))
         journey.style.setProperty('--room-reveal', doorOpen.toFixed(3))
         journey.style.setProperty('--back-character-alpha', (1 - doorOpen).toFixed(3))
         journey.style.setProperty('--back-character-scale', (1 - progress * 0.16).toFixed(3))
