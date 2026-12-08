@@ -41,6 +41,8 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose, onUnreadCountChan
   const [unreadCount, setUnreadCount] = useState(0)
   const messageRequest = useRef(0)
   const lastMarkedIncomingMessage = useRef(new Map<string, string>())
+  const messageList = useRef<HTMLDivElement>(null)
+  const shouldStickToBottom = useRef(true)
 
   const loadThreads = useCallback(async () => {
     if (!userId) return
@@ -127,15 +129,20 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose, onUnreadCountChan
     const lastReadAt = currentReadAt && new Date(currentReadAt).getTime() > new Date(newestIncomingAt).getTime()
       ? currentReadAt
       : newestIncomingAt
-    const { error: readError } = await client.from('fan_marketplace_chat_reads').upsert({
-      conversation_id: conversationId,
-      user_id: userId,
-      last_read_at: lastReadAt,
-    }, { onConflict: 'conversation_id,user_id' })
+    const readWrite = currentRead
+      ? await client.from('fan_marketplace_chat_reads').update({ last_read_at: lastReadAt })
+        .eq('conversation_id', conversationId).eq('user_id', userId)
+      : await client.from('fan_marketplace_chat_reads').insert({
+        conversation_id: conversationId,
+        user_id: userId,
+        last_read_at: lastReadAt,
+      })
+    const readError = readWrite.error
     if (readError) {
       setError('읽음 상태를 저장하지 못했어요. 대화는 계속 확인할 수 있어요.')
       return false
     }
+    window.dispatchEvent(new Event('marketplace-chat-read'))
     void loadThreads()
     return true
   }, [loadThreads, userId])
@@ -146,13 +153,13 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose, onUnreadCountChan
       .from('fan_marketplace_chat_messages')
       .select('id, conversation_id, sender_id, sender_nickname, content, created_at')
       .eq('conversation_id', conversationId)
-      .order('created_at', { ascending: true })
+      .order('created_at', { ascending: false })
       .limit(300)
     if (queryError) {
       if (requestId === messageRequest.current) setError(`대화 내용을 불러오지 못했어요: ${queryError.message}`)
       return
     }
-    const loadedMessages = (data || []) as ChatMessage[]
+    const loadedMessages = ((data || []) as ChatMessage[]).reverse()
     if (requestId === messageRequest.current) setMessages(loadedMessages)
     if (isOpen && activeThreadId === conversationId && userId) {
       const newestIncoming = [...loadedMessages].reverse().find((message) => message.sender_id !== userId)
@@ -163,6 +170,11 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose, onUnreadCountChan
       }
     }
   }, [activeThreadId, isOpen, markThreadRead, userId])
+
+  useEffect(() => {
+    const container = messageList.current
+    if (container && shouldStickToBottom.current) container.scrollTop = container.scrollHeight
+  }, [activeThreadId, messages])
 
   const startConversation = useCallback(async (post: ChatTarget) => {
     if (!userId) return
@@ -272,6 +284,7 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose, onUnreadCountChan
             ) : threads.map((thread) => (
               <button type="button" className={`marketplace-chat-thread-row${thread.id === activeThreadId ? ' is-active' : ''}`} key={thread.id} aria-current={thread.id === activeThreadId ? 'true' : undefined} onClick={() => {
                 if (thread.id === activeThreadId) return
+                shouldStickToBottom.current = true
                 setMessages([])
                 setDraft('')
                 setError('')
@@ -288,7 +301,10 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose, onUnreadCountChan
               <div className="marketplace-chat-thread-heading">
                 <div><strong>{activeThread.counterpartyNickname || (activeThread.seller_id === userId ? '새 구매자 문의' : '판매자')}</strong><span>{activeThread.postTitle} · 비공개 대화</span></div>
               </div>
-              <div className="marketplace-chat-messages" aria-live="polite">
+              <div className="marketplace-chat-messages" aria-live="polite" ref={messageList} onScroll={(event) => {
+                const container = event.currentTarget
+                shouldStickToBottom.current = container.scrollHeight - container.scrollTop - container.clientHeight < 120
+              }}>
                 {isLoading && messages.length === 0 && <p className="marketplace-chat-empty">대화를 불러오는 중이에요…</p>}
                 {!isLoading && messages.length === 0 && <p className="marketplace-chat-empty">첫 메시지로 교환 문의를 시작해 보세요.</p>}
                 {messages.map((message) => (

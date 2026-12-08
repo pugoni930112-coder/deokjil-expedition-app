@@ -109,10 +109,12 @@ function App() {
     }
 
     void refreshUnreadChats()
+    window.addEventListener('marketplace-chat-read', refreshUnreadChats)
     const timer = window.setInterval(() => void refreshUnreadChats(), 10000)
     return () => {
       active = false
       window.clearInterval(timer)
+      window.removeEventListener('marketplace-chat-read', refreshUnreadChats)
     }
   }, [isSessionLoading, session?.user.id])
 
