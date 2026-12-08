@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useLocation } from 'react-router-dom'
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase'
 import PhotocardChat from '../components/PhotocardChat'
 import './Marketplace.css'
@@ -88,6 +89,7 @@ function getWantedPhotocardLabel(artistName: string) {
 }
 
 function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps) {
+  const location = useLocation()
   const isExchange = listingType === 'photocard_exchange'
   const [posts, setPosts] = useState<MarketplacePost[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -109,10 +111,8 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
   const [favoriteIds, setFavoriteIds] = useState<string[]>([])
   const [isChatOpen, setIsChatOpen] = useState(false)
   const [unreadChatCount, setUnreadChatCount] = useState(0)
-  const [chatNotification, setChatNotification] = useState('')
   const [chatInitialPost, setChatInitialPost] = useState<{ id: string; title: string } | null>(null)
   const previewUrls = useRef(new Set<string>())
-  const previousUnreadCount = useRef<number | null>(null)
 
   useEffect(() => {
     if (!isExchange) return
@@ -357,20 +357,14 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
   }
 
   const handleUnreadCountChange = useCallback((count: number) => {
-    const previous = previousUnreadCount.current
-    if (previous !== null && count > previous && !isChatOpen) {
-      const newCount = count - previous
-      setChatNotification(`새 채팅 메시지 ${newCount}개가 도착했어요.`)
-    }
-    previousUnreadCount.current = count
     setUnreadChatCount(count)
-  }, [isChatOpen])
+  }, [])
 
   useEffect(() => {
-    if (!chatNotification) return
-    const timer = window.setTimeout(() => setChatNotification(''), 7000)
-    return () => window.clearTimeout(timer)
-  }, [chatNotification])
+    if (!isExchange || !userId || new URLSearchParams(location.search).get('openChat') !== '1') return
+    setChatInitialPost(null)
+    setIsChatOpen(true)
+  }, [isExchange, location.search, userId])
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -522,12 +516,6 @@ function Marketplace({ listingType, userId, onRequireSignIn }: MarketplaceProps)
           {userId ? (isExchange ? '+ 내 포카 등록' : '+ 글쓰기') : '로그인 후 글쓰기'}
         </button>
       </div>
-
-      {chatNotification && <div className="marketplace-chat-notification" role="status" aria-live="polite">
-        <span>{chatNotification}</span>
-        <button type="button" onClick={() => { setChatNotification(''); handleOpenInbox() }}>채팅 확인</button>
-        <button type="button" className="marketplace-chat-notification-close" aria-label="알림 닫기" onClick={() => setChatNotification('')}>×</button>
-      </div>}
 
       {isExchange && (
         <div className="photocard-filter-bar" aria-label="포카 매물 필터">

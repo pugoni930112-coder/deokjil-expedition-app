@@ -1,5 +1,5 @@
 
-import { Component, useEffect, useState, type ReactNode } from 'react'
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import Home from './pages/Home'
@@ -44,6 +44,9 @@ function App() {
   const [isSessionLoading, setIsSessionLoading] = useState(true)
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false)
   const [runtimeError, setRuntimeError] = useState('')
+  const [unreadChatCount, setUnreadChatCount] = useState(0)
+  const [chatNotice, setChatNotice] = useState(false)
+  const previousUnreadChatCount = useRef<number | null>(null)
 
   useEffect(() => {
     const handleWindowError = (event: ErrorEvent) => {
@@ -60,6 +63,58 @@ function App() {
       window.removeEventListener('unhandledrejection', handleUnhandledRejection)
     }
   }, [])
+
+  useEffect(() => {
+    const userId = session?.user.id
+    if (!userId || isSessionLoading) {
+      previousUnreadChatCount.current = null
+      setUnreadChatCount(0)
+      setChatNotice(false)
+      return
+    }
+
+    let active = true
+    const refreshUnreadChats = async () => {
+      const client = getSupabaseClient()
+      const { data: threads, error: threadsError } = await client
+        .from('fan_marketplace_chats')
+        .select('id')
+      if (!active || threadsError) return
+      const threadIds = (threads || []).map((thread) => thread.id)
+      if (!threadIds.length) {
+        if (active) {
+          const previous = previousUnreadChatCount.current
+          if (previous !== null && previous > 0) setChatNotice(false)
+          previousUnreadChatCount.current = 0
+          setUnreadChatCount(0)
+        }
+        return
+      }
+
+      const [{ data: reads, error: readsError }, { data: messages, error: messagesError }] = await Promise.all([
+        client.from('fan_marketplace_chat_reads').select('conversation_id, last_read_at').eq('user_id', userId).in('conversation_id', threadIds),
+        client.from('fan_marketplace_chat_messages').select('conversation_id, sender_id, created_at').in('conversation_id', threadIds),
+      ])
+      if (!active || readsError || messagesError) return
+      const readAtByThread = new Map((reads || []).map((read) => [read.conversation_id, new Date(read.last_read_at).getTime()]))
+      const nextCount = (messages || []).reduce((count, message) => {
+        const lastReadAt = readAtByThread.get(message.conversation_id) ?? 0
+        return message.sender_id !== userId && new Date(message.created_at).getTime() > lastReadAt ? count + 1 : count
+      }, 0)
+      const previous = previousUnreadChatCount.current
+      if (previous !== null && nextCount > previous) setChatNotice(true)
+      if (previous !== null && nextCount === 0) setChatNotice(false)
+      previousUnreadChatCount.current = nextCount
+      setUnreadChatCount(nextCount)
+    }
+
+    void refreshUnreadChats()
+    const timer = window.setInterval(() => void refreshUnreadChats(), 10000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [isSessionLoading, session?.user.id])
 
   useEffect(() => {
     if (!isSupabaseConfigured()) {
@@ -119,7 +174,7 @@ function App() {
             <Link to="/records">원정 기록</Link>
             <Link to="/map">맛집 지도</Link>
             <Link to="/community">정보 공유</Link>
-            <Link to="/market/photocards">포카 교환</Link>
+            <Link to="/market/photocards" aria-label={`포카 교환${unreadChatCount ? `, 읽지 않은 채팅 ${unreadChatCount}개` : ''}`}>포카 교환{unreadChatCount > 0 && <span className="nav-unread-badge">{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>}</Link>
             <Link to="/market/goods">굿즈 판매</Link>
           </nav>
 
@@ -131,6 +186,12 @@ function App() {
             {!session && <Link className="signup-link" to="/signup">회원가입</Link>}
           </div>
         </header>
+
+        {chatNotice && unreadChatCount > 0 && <div className="global-chat-notice" role="status" aria-live="polite">
+          <span>읽지 않은 채팅이 {unreadChatCount}개 있어요.</span>
+          <Link to="/market/photocards?openChat=1" onClick={() => setChatNotice(false)}>채팅 보기</Link>
+          <button type="button" aria-label="알림 닫기" onClick={() => setChatNotice(false)}>×</button>
+        </div>}
 
         {/* APP SCREENS */}
         <main>

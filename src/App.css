@@ -82,6 +82,44 @@ button {
   color: #ffffff;
 }
 
+.nav-unread-badge {
+  display: inline-grid;
+  min-width: 17px;
+  height: 17px;
+  margin-left: 5px;
+  place-items: center;
+  padding: 0 4px;
+  border-radius: 999px;
+  color: #fff;
+  background: #d94c72;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.global-chat-notice {
+  position: fixed;
+  z-index: 2500;
+  top: 94px;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(440px, calc(100vw - 36px));
+  padding: 12px 14px;
+  border: 1px solid #685471;
+  border-radius: 10px;
+  color: #f2e9f6;
+  background: #211b27;
+  box-shadow: 0 14px 38px rgba(0, 0, 0, .42);
+  font-size: 13px;
+}
+
+.global-chat-notice span { flex: 1; }
+.global-chat-notice a { padding: 7px 10px; border: 1px solid #6a5676; border-radius: 7px; background: #352b3c; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.global-chat-notice button { padding: 2px 5px; border: 0; color: #aaa; background: transparent; font-size: 20px; cursor: pointer; }
+
 .login-button {
   padding: 10px 22px;
   color: #ffffff;
