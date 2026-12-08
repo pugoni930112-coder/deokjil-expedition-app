@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { getSupabaseClient } from '../lib/supabase'
 
 type ChatTarget = { id: string; title: string }
@@ -9,6 +9,7 @@ type ChatThread = {
   seller_id: string
   created_at: string
   postTitle: string
+  counterpartyNickname?: string
   lastMessage?: ChatMessage
 }
 type ChatMessage = {
@@ -35,6 +36,7 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [isSending, setIsSending] = useState(false)
+  const messageRequest = useRef(0)
 
   const loadThreads = useCallback(async () => {
     if (!userId) return
@@ -61,17 +63,23 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
     }
     const threadIds = rawThreads.map((thread) => thread.id)
     const lastByThread = new Map<string, ChatMessage>()
+    const counterpartByThread = new Map<string, string>()
     if (threadIds.length) {
       const { data: messageData } = await getSupabaseClient()
         .from('fan_marketplace_chat_messages')
         .select('id, conversation_id, sender_id, sender_nickname, content, created_at')
         .in('conversation_id', threadIds)
         .order('created_at', { ascending: true })
-      ;(messageData || []).forEach((message) => lastByThread.set(message.conversation_id, message as ChatMessage))
+      ;(messageData || []).forEach((message) => {
+        const chatMessage = message as ChatMessage
+        lastByThread.set(chatMessage.conversation_id, chatMessage)
+        if (chatMessage.sender_id !== userId) counterpartByThread.set(chatMessage.conversation_id, chatMessage.sender_nickname)
+      })
     }
     setThreads(rawThreads.map((thread) => ({
       ...thread,
       postTitle: titles.get(thread.post_id) || '포카 교환 글',
+      counterpartyNickname: counterpartByThread.get(thread.id),
       lastMessage: lastByThread.get(thread.id),
     })) as ChatThread[])
     setError('')
@@ -79,6 +87,7 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
   }, [userId])
 
   const loadMessages = useCallback(async (conversationId: string) => {
+    const requestId = ++messageRequest.current
     const { data, error: queryError } = await getSupabaseClient()
       .from('fan_marketplace_chat_messages')
       .select('id, conversation_id, sender_id, sender_nickname, content, created_at')
@@ -86,10 +95,10 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
       .order('created_at', { ascending: true })
       .limit(300)
     if (queryError) {
-      setError(`대화 내용을 불러오지 못했어요: ${queryError.message}`)
+      if (requestId === messageRequest.current) setError(`대화 내용을 불러오지 못했어요: ${queryError.message}`)
       return
     }
-    setMessages((data || []) as ChatMessage[])
+    if (requestId === messageRequest.current) setMessages((data || []) as ChatMessage[])
   }, [])
 
   const startConversation = useCallback(async (post: ChatTarget) => {
@@ -121,6 +130,7 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
     setIsLoading(false)
     if (conversationId) {
       setActiveThreadId(conversationId)
+      setMessages([])
       await loadThreads()
       await loadMessages(conversationId)
     }
@@ -131,6 +141,7 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
     if (initialPost) void startConversation(initialPost)
     else {
       setActiveThreadId('')
+      setMessages([])
       void loadThreads()
     }
   }, [initialPost, isOpen, loadThreads, startConversation, userId])
@@ -176,41 +187,48 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose }: PhotocardChatPr
           <button type="button" className="record-modal-close" aria-label="채팅 닫기" onClick={onClose}>×</button>
         </header>
 
-        {activeThreadId ? (
-          <>
-            <div className="marketplace-chat-thread-heading">
-              <button type="button" onClick={() => { setActiveThreadId(''); setMessages([]); void loadThreads() }}>← 문의함</button>
-              <div><strong>{activeThread?.postTitle || initialPost?.title || '포카 교환 글'}</strong><span>비공개로 교환 조건을 이야기해 보세요.</span></div>
-            </div>
-            <div className="marketplace-chat-messages" aria-live="polite">
-              {isLoading && messages.length === 0 && <p className="marketplace-chat-empty">대화를 불러오는 중이에요…</p>}
-              {!isLoading && messages.length === 0 && <p className="marketplace-chat-empty">첫 메시지로 교환 문의를 시작해 보세요.</p>}
-              {messages.map((message) => (
-                <div className={`marketplace-chat-message${message.sender_id === userId ? ' is-mine' : ''}`} key={message.id}>
-                  {message.sender_id !== userId && <strong>{message.sender_nickname}</strong>}
-                  <p>{message.content}</p>
-                  <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
-                </div>
-              ))}
-            </div>
-            <form className="marketplace-chat-compose" onSubmit={handleSend}>
-              <textarea value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2000} rows={2} placeholder="교환 조건을 메시지로 보내세요" aria-label="메시지 내용" />
-              <button type="submit" disabled={!draft.trim() || isSending}>{isSending ? '전송 중…' : '보내기'}</button>
-            </form>
-          </>
-        ) : (
-          <div className="marketplace-chat-thread-list">
-            {isLoading ? <p className="marketplace-chat-empty">문의함을 불러오는 중이에요…</p> : threads.length === 0 ? (
-              <p className="marketplace-chat-empty">아직 대화가 없어요. 포카 글에서 ‘교환 문의’로 대화를 시작할 수 있어요.</p>
+        <div className={`marketplace-chat-body${activeThreadId ? ' has-active-thread' : ''}`}>
+          <aside className="marketplace-chat-sidebar" aria-label="교환 대화 목록">
+            <div className="marketplace-chat-sidebar-heading"><strong>대화 목록</strong><span>{threads.length}</span></div>
+            {isLoading && threads.length === 0 ? <p className="marketplace-chat-empty">대화를 불러오는 중이에요…</p> : threads.length === 0 ? (
+              <p className="marketplace-chat-empty">아직 대화가 없어요. 포카 글에서 교환 채팅을 시작해 보세요.</p>
             ) : threads.map((thread) => (
-              <button type="button" className="marketplace-chat-thread-row" key={thread.id} onClick={() => { setActiveThreadId(thread.id); void loadMessages(thread.id) }}>
+              <button type="button" className={`marketplace-chat-thread-row${thread.id === activeThreadId ? ' is-active' : ''}`} key={thread.id} aria-current={thread.id === activeThreadId ? 'true' : undefined} onClick={() => {
+                if (thread.id === activeThreadId) return
+                setMessages([])
+                setDraft('')
+                setError('')
+                setActiveThreadId(thread.id)
+              }}>
                 <span className="marketplace-chat-avatar" aria-hidden="true">✦</span>
-                <span className="marketplace-chat-thread-copy"><strong>{thread.postTitle}</strong><span>{thread.lastMessage?.content || '대화를 시작해 보세요.'}</span></span>
+                <span className="marketplace-chat-thread-copy"><strong>{thread.counterpartyNickname || (thread.seller_id === userId ? '새 구매자 문의' : '판매자')}</strong><span>{thread.postTitle}</span><span>{thread.lastMessage?.content || '첫 메시지를 보내 보세요.'}</span></span>
                 <time>{thread.lastMessage ? new Date(thread.lastMessage.created_at).toLocaleDateString('ko-KR') : ''}</time>
               </button>
             ))}
+          </aside>
+          <div className="marketplace-chat-conversation">
+            {activeThread ? <>
+              <div className="marketplace-chat-thread-heading">
+                <div><strong>{activeThread.counterpartyNickname || (activeThread.seller_id === userId ? '새 구매자 문의' : '판매자')}</strong><span>{activeThread.postTitle} · 비공개 대화</span></div>
+              </div>
+              <div className="marketplace-chat-messages" aria-live="polite">
+                {isLoading && messages.length === 0 && <p className="marketplace-chat-empty">대화를 불러오는 중이에요…</p>}
+                {!isLoading && messages.length === 0 && <p className="marketplace-chat-empty">첫 메시지로 교환 문의를 시작해 보세요.</p>}
+                {messages.map((message) => (
+                  <div className={`marketplace-chat-message${message.sender_id === userId ? ' is-mine' : ''}`} key={message.id}>
+                    {message.sender_id !== userId && <strong>{message.sender_nickname}</strong>}
+                    <p>{message.content}</p>
+                    <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
+                  </div>
+                ))}
+              </div>
+              <form className="marketplace-chat-compose" onSubmit={handleSend}>
+                <textarea value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2000} rows={2} placeholder="교환 조건을 메시지로 보내세요" aria-label="메시지 내용" />
+                <button type="submit" disabled={!draft.trim() || isSending}>{isSending ? '전송 중…' : '보내기'}</button>
+              </form>
+            </> : <p className="marketplace-chat-empty marketplace-chat-select-prompt">대화 목록에서 상대를 선택하면 메시지가 보여요.</p>}
           </div>
-        )}
+        </div>
         {error && <p className="marketplace-chat-error" role="alert">{error}</p>}
         <p className="marketplace-chat-privacy">운영자에게 자동 전달되는 문의함이 아니라, 해당 글의 작성자와 문의 회원만 참여하는 1:1 대화예요. 전화번호나 주소는 공개 글에 올리지 말고, 거래 상대를 확인한 뒤 채팅에서 필요한 정보만 신중하게 공유해 주세요.</p>
       </section>
