@@ -195,9 +195,8 @@ function PhotocardChat({ isOpen, userId, initialPost, onClose, onUnreadCountChan
       setActiveThreadId(conversationId)
       setMessages([])
       await loadThreads()
-      await loadMessages(conversationId)
     }
-  }, [loadMessages, loadThreads, userId])
+  }, [loadThreads, userId])
 
   useEffect(() => {
     if (!isOpen || !userId) return
