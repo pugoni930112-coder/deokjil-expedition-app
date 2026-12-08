@@ -168,6 +168,27 @@ function App() {
     return () => { active = false }
   }, [isSessionLoading, session?.user.id])
 
+  useEffect(() => {
+    if (!session?.user.id || isSessionLoading) return
+    let active = true
+    const recordActivity = async () => {
+      if (document.visibilityState !== 'visible') return
+      const { error } = await getSupabaseClient().functions.invoke('account-management', { body: { action: 'record-activity' } })
+      if (active && error) console.warn('최근 접속 시각을 저장하지 못했어요.')
+    }
+    const onVisibilityChange = () => { if (document.visibilityState === 'visible') void recordActivity() }
+    void recordActivity()
+    const timer = window.setInterval(() => void recordActivity(), 60000)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('focus', onVisibilityChange)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('focus', onVisibilityChange)
+    }
+  }, [isSessionLoading, session?.user.id])
+
   const handleAuthButtonClick = async () => {
     if (!session) {
       setIsAuthModalOpen(true)

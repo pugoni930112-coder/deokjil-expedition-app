@@ -6,7 +6,7 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
-type Action = 'check-admin' | 'list-users' | 'set-admin' | 'delete-user' | 'self-delete'
+type Action = 'record-activity' | 'check-admin' | 'list-users' | 'set-admin' | 'delete-user' | 'self-delete'
 
 function respond(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), {
@@ -78,8 +78,17 @@ Deno.serve(async (req: Request) => {
     const actor = authData.user
     const body = await req.json().catch(() => ({})) as Record<string, unknown>
     const action = body.action as Action | undefined
-    if (!['check-admin', 'list-users', 'set-admin', 'delete-user', 'self-delete'].includes(action || '')) {
+    if (!['record-activity', 'check-admin', 'list-users', 'set-admin', 'delete-user', 'self-delete'].includes(action || '')) {
       return respond(400, { error: '지원하지 않는 요청이에요.' })
+    }
+
+    if (action === 'record-activity') {
+      const { error } = await adminClient.from('app_member_activity').upsert({
+        user_id: actor.id,
+        last_seen_at: new Date().toISOString(),
+      }, { onConflict: 'user_id' })
+      if (error) throw error
+      return respond(200, { success: true })
     }
 
     if (action === 'self-delete') {
@@ -102,19 +111,23 @@ Deno.serve(async (req: Request) => {
     if (!actorAdmin) return respond(403, { error: '운영자 권한이 필요해요.' })
 
     if (action === 'list-users') {
-      const [{ data: userData, error: usersError }, { data: adminRows, error: adminsError }] = await Promise.all([
+      const [{ data: userData, error: usersError }, { data: adminRows, error: adminsError }, { data: activityRows, error: activityError }] = await Promise.all([
         adminClient.auth.admin.listUsers({ page: 1, perPage: 1000 }),
         adminClient.from('app_admins').select('user_id'),
+        adminClient.from('app_member_activity').select('user_id, last_seen_at'),
       ])
       if (usersError) throw usersError
       if (adminsError) throw adminsError
+      if (activityError) throw activityError
       const adminIds = new Set((adminRows || []).map((row) => row.user_id))
+      const activityByUser = new Map((activityRows || []).map((row) => [row.user_id, row.last_seen_at]))
       const users = (userData.users || []).map((user) => ({
         id: user.id,
         email: user.email || '',
         nickname: typeof user.user_metadata?.nickname === 'string' ? user.user_metadata.nickname : '닉네임 없음',
         created_at: user.created_at,
         last_sign_in_at: user.last_sign_in_at || null,
+        last_seen_at: activityByUser.get(user.id) || null,
         is_admin: adminIds.has(user.id),
       }))
       return respond(200, { isAdmin: true, users })

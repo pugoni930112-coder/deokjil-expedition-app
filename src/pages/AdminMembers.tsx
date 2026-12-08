@@ -9,7 +9,14 @@ type Member = {
   nickname: string
   created_at: string
   last_sign_in_at: string | null
+  last_seen_at: string | null
   is_admin: boolean
+}
+
+function formatAccessDate(value: string) {
+  return new Date(value).toLocaleString('ko-KR', {
+    year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+  })
 }
 
 function AdminMembers() {
@@ -98,7 +105,11 @@ function AdminMembers() {
                 <div className="admin-member-info">
                   <div className="admin-member-name"><strong>{member.nickname}</strong>{member.is_admin && <span>운영자</span>}</div>
                   <span>{member.email}</span>
-                  <small>가입 {new Date(member.created_at).toLocaleDateString('ko-KR')} · 최근 로그인 {member.last_sign_in_at ? new Date(member.last_sign_in_at).toLocaleDateString('ko-KR') : '기록 없음'}</small>
+                  <small>가입 {new Date(member.created_at).toLocaleDateString('ko-KR')} · {member.last_seen_at
+                    ? `최근 접속 ${formatAccessDate(member.last_seen_at)}`
+                    : member.last_sign_in_at
+                      ? `사이트 접속 기록 없음 · 마지막 로그인 ${formatAccessDate(member.last_sign_in_at)}`
+                      : '접속 기록 없음'}</small>
                 </div>
                 <div className="admin-member-actions">
                   <button type="button" className="admin-role-button" disabled={workingId === member.id} onClick={() => void changeAdminRole(member)}>
