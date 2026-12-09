@@ -213,7 +213,6 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
   const mapElement = useRef<HTMLDivElement>(null)
   const mapRef = useRef<any>(null)
   const vectorSourceRef = useRef<any>(null)
-  const searchVectorSourceRef = useRef<any>(null)
   const isPickingRef = useRef(false)
   const [restaurants, setRestaurants] = useState<FanRestaurant[]>([])
   const [contributions, setContributions] = useState<RestaurantContribution[]>([])
@@ -338,11 +337,6 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
         map.addLayer(markerLayer)
         vectorSourceRef.current = source
 
-        const searchSource = new ol.source.Vector()
-        const searchMarkerLayer = new ol.layer.Vector({ source: searchSource })
-        map.addLayer(searchMarkerLayer)
-        searchVectorSourceRef.current = searchSource
-
         map.on('click', (event: any) => {
           try {
             let hit = false
@@ -384,7 +378,6 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
       if (map) map.setTarget(undefined)
       mapRef.current = null
       vectorSourceRef.current = null
-      searchVectorSourceRef.current = null
     }
   // restaurantsRef is used in the event handler so map setup does not need to restart for each fetch.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -455,28 +448,6 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
     } catch {
       setPlaceSearchError('검색한 위치로 지도를 이동하지 못했어요. 다른 결과를 선택해 주세요.')
     }
-  }, [selectedSearchPlace, isMapReady])
-
-  useEffect(() => {
-    if (!searchVectorSourceRef.current || !window.ol) return
-    const source = searchVectorSourceRef.current
-    source.clear()
-    if (!selectedSearchPlace) return
-
-    const ol = window.ol
-    const feature = new ol.Feature({
-      geometry: new ol.geom.Point(
-        ol.proj.transform([selectedSearchPlace.longitude, selectedSearchPlace.latitude], 'EPSG:4326', 'EPSG:3857'),
-      ),
-    })
-    feature.setStyle(new ol.style.Style({
-      image: new ol.style.Circle({
-        radius: 11,
-        fill: new ol.style.Fill({ color: '#edc86d' }),
-        stroke: new ol.style.Stroke({ color: '#161719', width: 3 }),
-      }),
-    }))
-    source.addFeature(feature)
   }, [selectedSearchPlace, isMapReady])
 
   const handlePlaceSearch = async (event?: { preventDefault: () => void }) => {
