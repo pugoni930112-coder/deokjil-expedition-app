@@ -686,6 +686,18 @@
   }
 }
 
+@media (max-width: 760px) {
+  .marketplace-grid,
+  .photocard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .marketplace-locked-details button {
+    white-space: nowrap;
+    word-break: keep-all;
+  }
+}
+
 @media (max-width: 600px) {
   .marketplace-page {
     padding: 45px 5% 60px;
@@ -883,4 +895,8 @@
   .photocard-grid .marketplace-card-topline time { font-size: 10px; }
   .photocard-grid .marketplace-desired { padding: 9px; font-size: 11px; }
   .photocard-grid .marketplace-details-button { font-size: 11px; padding: 10px; }
+}
+
+@media (max-width: 760px) {
+  .photocard-grid { grid-template-columns: minmax(0, 1fr); }
 }

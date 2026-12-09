@@ -591,7 +591,23 @@ button {
    모바일 화면 최적화
 ================================ */
 
-@media (max-width: 650px) {
+@media (max-width: 760px) {
+
+  /* Prevent mobile browsers from enlarging text and splitting Korean words awkwardly. */
+  html,
+  body {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    word-break: keep-all;
+  }
 
   /* 상단 헤더 */
   .header {
