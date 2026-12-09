@@ -66,6 +66,16 @@ const emptyForm = {
 const evidenceBucket = 'fan-restaurant-evidence'
 const maxEvidenceFiles = 4
 const maxEvidenceFileSize = 25 * 1024 * 1024
+const evidenceFileExtensions: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/avif': 'avif',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'video/quicktime': 'mov',
+}
 
 function normalizePlaceName(value: string) {
   return value.toLocaleLowerCase('ko-KR').replace(/[^\p{L}\p{N}]/gu, '')
@@ -692,8 +702,9 @@ function RestaurantMap({ userId, onRequireSignIn }: RestaurantMapProps) {
 
       const media: EvidenceMedia[] = []
       for (const file of evidenceFiles) {
-        const safeName = file.name.replace(/[^\p{L}\p{N}._-]/gu, '_')
-        const path = `${userId}/${restaurantId}/${crypto.randomUUID()}-${safeName}`
+        // Storage object keys stay ASCII-safe; keep the original filename only as display metadata.
+        const extension = evidenceFileExtensions[file.type] ?? 'bin'
+        const path = `${userId}/${restaurantId}/${crypto.randomUUID()}.${extension}`
         const { error: uploadError } = await client.storage.from(evidenceBucket).upload(path, file, {
           cacheControl: '3600',
           contentType: file.type,
